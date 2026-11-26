@@ -1,6 +1,8 @@
 {# (fw, min, max) of the safety poll timeout: older firmware has an 8-bit register -#}
 {% set SAFETY_TIMER_FW_VARIANTS = [("", 1, 255), ("2.10.2", 1, 65534)] -%}
 {% set LEVEL_ACTION_FW = "2.11.0" -%}
+{# PWM measurement on inputs: firmware 2.12.0, boards since v.2.9E (signature mao4Gesic) -#}
+{% set PWM_INPUT_FW = "2.12.0" -%}
 {% set title_en = title_en | default("WB-MAO4 fw2.9 (4-channel analog output module)") -%}
 {% set title_ru = title_ru | default("WB-MAO4 fw2.9 (4-канальный модуль аналогового вывода)") -%}
 {% set device_type = device_type | default("WB-MAO4-since-fw-2.9") -%}
@@ -317,6 +319,22 @@
                 "enum_titles": [
                     "Button",
                     "Switch"
+                ],
+                "default": 0,
+                "group": "input_{{ch_number + 1}}",
+                "condition": "{{encoder_disabled_condition}}"
+            },
+            {
+                "id": "input_{{ch_number + 1}}_mode",
+                "title": "Input Mode",
+                "address": {{416 + ch_number}},
+                "reg_type": "holding",
+                "fw": "{{ PWM_INPUT_FW }}",
+                "enum": [0, 1, 2],
+                "enum_titles": [
+                    "Button",
+                    "Switch",
+                    "PWM Measurement (since v.2.9E)"
                 ],
                 "default": 0,
                 "group": "input_{{ch_number + 1}}",
@@ -904,6 +922,33 @@
                 "condition": "input_{{index + 1}}_mode!=1&&{{encoder_disabled_condition}}",
                 "group": "input_{{index + 1}}_counters"
             },
+            {
+                "name": "Input {{index + 1}} PWM Duty Cycle",
+                "reg_type": "input",
+                "address": {{160 + index}},
+                "type": "value",
+                "units": "%",
+                "scale": 0.1,
+                "error_value": "0xFFFF",
+                "fw": "{{ PWM_INPUT_FW }}",
+                "enabled": false,
+                "condition": "input_{{index + 1}}_mode==2&&{{encoder_disabled_condition}}",
+                "group": "input_{{index + 1}}_counters"
+            },
+            {
+                "name": "Input {{index + 1}} PWM Frequency",
+                "reg_type": "input",
+                "address": {{40 + index * 2}},
+                "type": "value",
+                "units": "Hz",
+                "format": "u32",
+                "scale": 0.0000152587890625,
+                "round_to": 0.001,
+                "fw": "{{ PWM_INPUT_FW }}",
+                "enabled": false,
+                "condition": "input_{{index + 1}}_mode==2&&{{encoder_disabled_condition}}",
+                "group": "input_{{index + 1}}_counters"
+            },
             {% endfor -%}
             {% for encoder_number in range(1, ENCODERS_NUMBER + 1) -%}
             {
@@ -1158,6 +1203,8 @@
                 "Input {{ch_number}} Long Press Counter": "Счетчик длинных нажатий входа {{ch_number}}",
                 "Input {{ch_number}} Double Press Counter": "Счетчик двойных нажатий входа {{ch_number}}",
                 "Input {{ch_number}} Short Long Press Counter": "Счетчик коротких, а затем длинных нажатий входа {{ch_number}}",
+                "Input {{ch_number}} PWM Duty Cycle": "Коэффициент заполнения ШИМ на входе {{ch_number}}",
+                "Input {{ch_number}} PWM Frequency": "Частота ШИМ на входе {{ch_number}}",
                 {% endfor -%}
 
                 "Long Press Action": "Действие для длинного нажатия",
@@ -1212,6 +1259,7 @@
                 "Input Mode": "Режим работы входа",
                 "Button": "Кнопка без фиксации",
                 "Switch": "Выключатель с фиксацией",
+                "PWM Measurement (since v.2.9E)": "Измерение ШИМ (с ревизии v.2.9E)",
                 "Action when Switch is On": "Действие в положении \"включено\"",
                 "Action when Switch is Off": "Действие в положении \"выключено\"",
 

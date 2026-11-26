@@ -1,3 +1,12 @@
+wb-mqtt-serial (2.302.0) stable; urgency=medium
+
+  * WB-MAO4 fw 2.9 template: add the input mode "PWM Measurement" (boards
+    since v.2.9E, firmware 2.12.0) as an fw variant of the input mode
+    parameter, and the PWM duty cycle (input 160-162, 0.1 %) and frequency
+    (input 40-45, Hz) channels of the inputs in this mode
+
+ -- Maxim Toropov <maxim.toropov@wirenboard.com>  Tue, 08 Dec 2026 10:36:16 +0300
+
 wb-mqtt-serial (2.301.0) stable; urgency=medium
 
   * WB-MR and WB-MRWM2 templates: add the "Set Separately For Each Output" option of the
