@@ -111,7 +111,29 @@
                 "max": 100,
                 "default": 50,
                 "group": "g_indication"
-            }
+            },
+            {% for item in [["led", 0], ["backlight", 1]] -%}
+            {
+                "id": "{{item[0]}}_fade_in_time",
+                "description": "fade_time_description",
+                "address": {{920 + item[1]}},
+                "reg_type": "holding",
+                "min": 0,
+                "max": 30000,
+                "default": 300,
+                "group": "g_indication"
+            },
+            {
+                "id": "{{item[0]}}_fade_out_time",
+                "description": "fade_time_description",
+                "address": {{930 + item[1]}},
+                "reg_type": "holding",
+                "min": 0,
+                "max": 30000,
+                "default": 300,
+                "group": "g_indication"
+            }{{ "," if not loop.last }}
+            {% endfor -%}
         ],
 
         "channels": [
@@ -257,6 +279,11 @@
                 "led_brightness": "LED Brightness (%)",
                 "backlight": "Backlight",
                 "backlight_brightness": "Backlight Brightness (%)",
+                "led_fade_in_time": "LED Time to Increase Brightness from 0 to 100% (ms)",
+                "led_fade_out_time": "LED Time to Decrease Brightness from 100% to 0 (ms)",
+                "backlight_fade_in_time": "Backlight Time to Increase Brightness from 0 to 100% (ms)",
+                "backlight_fade_out_time": "Backlight Time to Decrease Brightness from 100% to 0 (ms)",
+                "fade_time_description": "Brightness changes smoothly; a smaller change takes a proportional part of this time. 0 - at once",
 
                 "g_general": "General",
                 "cmd_reset_counters": "Reset All Counters",
@@ -299,6 +326,11 @@
                 "led_brightness": "Яркость индикаторов (%)",
                 "backlight": "Подсветка",
                 "backlight_brightness": "Яркость подсветки (%)",
+                "led_fade_in_time": "Время увеличения яркости индикаторов с 0 до 100% (мс)",
+                "led_fade_out_time": "Время уменьшения яркости индикаторов со 100% до 0 (мс)",
+                "backlight_fade_in_time": "Время увеличения яркости подсветки с 0 до 100% (мс)",
+                "backlight_fade_out_time": "Время уменьшения яркости подсветки со 100% до 0 (мс)",
+                "fade_time_description": "Яркость меняется плавно; меньшее изменение занимает пропорциональную часть этого времени. 0 - сразу",
 
                 "g_general": "Общее",
                 "cmd_reset_counters": "Сбросить все счетчики",
