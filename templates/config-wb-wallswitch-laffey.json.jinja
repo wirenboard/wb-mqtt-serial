@@ -243,6 +243,15 @@
                 "units": "s",
                 "enabled": false,
                 "group": "g_hw_info"
+            },
+            {
+                "name": "mcu_voltage",
+                "reg_type": "input",
+                "address": 123,
+                "scale": 0.001,
+                "units": "V",
+                "enabled": false,
+                "group": "g_hw_info"
             }
         ],
 
@@ -283,7 +292,7 @@
                 "led_fade_out_time": "LED Time to Decrease Brightness from 100% to 0 (ms)",
                 "backlight_fade_in_time": "Backlight Time to Increase Brightness from 0 to 100% (ms)",
                 "backlight_fade_out_time": "Backlight Time to Decrease Brightness from 100% to 0 (ms)",
-                "fade_time_description": "Brightness changes smoothly; a smaller change takes a proportional part of this time. 0 - at once",
+                "fade_time_description": "Brightness follows a gamma curve (brightness grows as the square of time); a smaller change takes a shorter time. 0 - at once",
 
                 "g_general": "General",
                 "cmd_reset_counters": "Reset All Counters",
@@ -292,7 +301,8 @@
                 "sn": "Serial Number",
                 "hw_batch": "HW Batch Number",
                 "fw": "Firmware Version",
-                "uptime": "Uptime"
+                "uptime": "Uptime",
+                "mcu_voltage": "MCU Voltage"
             },
             "ru": {
                 "wb-wallswitch-laffey": "WB-WALLSWITCH-LAFFEY (настенная панель Smart Laffey D8 RS-485 с 6 клавишами и прошивкой WB)",
@@ -330,7 +340,7 @@
                 "led_fade_out_time": "Время уменьшения яркости индикаторов со 100% до 0 (мс)",
                 "backlight_fade_in_time": "Время увеличения яркости подсветки с 0 до 100% (мс)",
                 "backlight_fade_out_time": "Время уменьшения яркости подсветки со 100% до 0 (мс)",
-                "fade_time_description": "Яркость меняется плавно; меньшее изменение занимает пропорциональную часть этого времени. 0 - сразу",
+                "fade_time_description": "Яркость меняется по гамма-кривой (растёт как квадрат времени); меньшее изменение занимает меньше времени. 0 - сразу",
 
                 "g_general": "Общее",
                 "cmd_reset_counters": "Сбросить все счетчики",
@@ -339,7 +349,8 @@
                 "sn": "Серийный номер",
                 "hw_batch": "Номер партии",
                 "fw": "Версия прошивки",
-                "uptime": "Время работы с момента включения"
+                "uptime": "Время работы с момента включения",
+                "mcu_voltage": "Напряжение питания МК"
             }
         }
     }
