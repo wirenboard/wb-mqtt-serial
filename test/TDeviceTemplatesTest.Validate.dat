@@ -32987,6 +32987,7 @@ wb-wallswitch-laffey
 	di_5  =>  di_5
 	di_6  =>  di_6
 	fw  =>  fw
+	hw_batch  =>  hw_batch
 	led_1  =>  led_1
 	led_2  =>  led_2
 	led_3  =>  led_3

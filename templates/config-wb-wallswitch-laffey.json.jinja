@@ -194,6 +194,16 @@
                 "group": "g_hw_info"
             },
             {
+                "name": "hw_batch",
+                "reg_type": "input",
+                "address": 304,
+                "type": "text",
+                "format": "string",
+                "string_data_size": 16,
+                "enabled": false,
+                "group": "g_hw_info"
+            },
+            {
                 "name": "fw",
                 "reg_type": "input",
                 "address": 250,
@@ -227,7 +237,7 @@
                 "in{{in_num}}_long_press_time": "Long Press Time (ms)",
                 "in{{in_num}}_long_press_time_description": "A press longer than this time is long",
                 "in{{in_num}}_second_press_wait": "Second Press Waiting Time (ms)",
-                "in{{in_num}}_second_press_wait_description": "If there is no second press within this time, the press is single. 0 disables all presses except short and long. Delays the response to a short press",
+                "in{{in_num}}_second_press_wait_description": "If there is no second press within this time, the press is single. 0 disables all presses except single and long. Delays the response to a single press",
                 "di_{{in_num}}": "Input {{in_num}}",
                 "count_{{in_num}}": "Input {{in_num}} Counter",
                 "count_single_{{in_num}}": "Input {{in_num}} Single Press Counter",
@@ -241,7 +251,7 @@
                 "led_{{led_num}}": "LED {{led_num}}",
                 "led{{led_num}}_mode": "LED {{led_num}} Mode",
                 "led{{led_num}}_mode_enum_0": "Modbus Control",
-                "led{{led_num}}_mode_enum_1": "Toggled by Input {{led_num}} Press",
+                "led{{led_num}}_mode_enum_1": "Toggled By Input {{led_num}} Press",
                 "led{{led_num}}_mode_enum_2": "On While Input {{led_num}} Is Pressed",
                 {% endfor -%}
                 "led_brightness": "LED Brightness (%)",
@@ -253,6 +263,7 @@
 
                 "g_hw_info": "HW Info",
                 "sn": "Serial Number",
+                "hw_batch": "HW Batch Number",
                 "fw": "Firmware Version",
                 "uptime": "Uptime"
             },
@@ -268,7 +279,7 @@
                 "in{{in_num}}_long_press_time": "Время длинного нажатия (мс)",
                 "in{{in_num}}_long_press_time_description": "Нажатие дольше этого времени считается длинным",
                 "in{{in_num}}_second_press_wait": "Время ожидания второго нажатия (мс)",
-                "in{{in_num}}_second_press_wait_description": "Если за это время второго нажатия не было, нажатие считается одиночным. 0 отключает все нажатия, кроме короткого и длинного. Задерживает реакцию на короткое нажатие",
+                "in{{in_num}}_second_press_wait_description": "Если за это время второго нажатия не было, нажатие считается одиночным. 0 отключает все нажатия, кроме одиночного и длинного. Задерживает реакцию на одиночное нажатие",
                 "di_{{in_num}}": "Вход {{in_num}}",
                 "count_{{in_num}}": "Вход {{in_num}}: счетчик замыканий",
                 "count_single_{{in_num}}": "Вход {{in_num}}: счетчик одиночных нажатий",
@@ -294,6 +305,7 @@
 
                 "g_hw_info": "Данные модуля",
                 "sn": "Серийный номер",
+                "hw_batch": "Номер партии",
                 "fw": "Версия прошивки",
                 "uptime": "Время работы с момента включения"
             }
