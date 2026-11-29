@@ -1,0 +1,302 @@
+{% set INPUTS_NUMBER = 6 -%}
+{% set LEDS_NUMBER = 6 -%}
+{
+    "device_type": "wb-wallswitch-laffey",
+    "group": "g-wb",
+    "hw": [
+        {
+            "signature": "WB-WALLSWITCH-LAFFEY"
+        }
+    ],
+    "device": {
+        "name": "WB-WALLSWITCH-LAFFEY",
+        "id": "wb_wallswitch_laffey",
+        "max_read_registers": 0,
+        "response_timeout_ms": 1,
+        "frame_timeout_ms": 8,
+        "enable_wb_continuous_read": true,
+
+        "groups": [
+            {% for in_num in range(1, INPUTS_NUMBER + 1) -%}
+            {
+                "id": "g_in{{in_num}}"
+            },
+            {
+                "id": "gg_in{{in_num}}_channels",
+                "group": "g_in{{in_num}}",
+                "ui_options": {
+                    "wb": {
+                        "disable_title": true
+                    }
+                }
+            },
+            {
+                "id": "gg_in{{in_num}}_press_params",
+                "group": "g_in{{in_num}}"
+            },
+            {% endfor -%}
+            {
+                "id": "g_indication"
+            },
+            {
+                "id": "g_general"
+            },
+            {
+                "id": "g_hw_info"
+            }
+        ],
+
+        "parameters": [
+            {% for in_num in range(1, INPUTS_NUMBER + 1) -%}
+            {
+                "id": "in{{in_num}}_debounce_time",
+                "description": "in{{in_num}}_debounce_time_description",
+                "address": {{20 + in_num - 1}},
+                "reg_type": "holding",
+                "min": 0,
+                "max": 2000,
+                "default": 20,
+                "group": "g_in{{in_num}}"
+            },
+            {
+                "id": "in{{in_num}}_long_press_time",
+                "description": "in{{in_num}}_long_press_time_description",
+                "address": {{1100 + in_num - 1}},
+                "reg_type": "holding",
+                "min": 500,
+                "max": 5000,
+                "default": 1000,
+                "group": "gg_in{{in_num}}_press_params"
+            },
+            {
+                "id": "in{{in_num}}_second_press_wait",
+                "description": "in{{in_num}}_second_press_wait_description",
+                "address": {{1140 + in_num - 1}},
+                "reg_type": "holding",
+                "min": 0,
+                "max": 2000,
+                "default": 300,
+                "group": "gg_in{{in_num}}_press_params"
+            },
+            {% endfor -%}
+            {% for led_num in range(1, LEDS_NUMBER + 1) -%}
+            {
+                "id": "led{{led_num}}_mode",
+                "address": {{900 + led_num - 1}},
+                "reg_type": "holding",
+                "enum": [0, 1, 2],
+                "enum_titles": [
+                    "led{{led_num}}_mode_enum_0",
+                    "led{{led_num}}_mode_enum_1",
+                    "led{{led_num}}_mode_enum_2"
+                ],
+                "default": 0,
+                "group": "g_indication"
+            },
+            {% endfor -%}
+            {
+                "id": "led_brightness",
+                "address": 910,
+                "reg_type": "holding",
+                "min": 0,
+                "max": 100,
+                "default": 100,
+                "group": "g_indication"
+            },
+            {
+                "id": "backlight_brightness",
+                "address": 911,
+                "reg_type": "holding",
+                "min": 0,
+                "max": 100,
+                "default": 50,
+                "group": "g_indication"
+            }
+        ],
+
+        "channels": [
+            {% for in_num in range(1, INPUTS_NUMBER + 1) -%}
+            {
+                "name": "di_{{in_num}}",
+                "reg_type": "discrete",
+                "address": {{in_num - 1}},
+                "type": "switch",
+                "sporadic": true,
+                "group": "gg_in{{in_num}}_channels"
+            },
+            {
+                "name": "count_{{in_num}}",
+                "reg_type": "input",
+                "address": {{60 + (in_num - 1) * 2}},
+                "format": "u32",
+                "sporadic": true,
+                "group": "gg_in{{in_num}}_channels"
+            },
+            {
+                "name": "count_single_{{in_num}}",
+                "reg_type": "press_counter",
+                "address": {{464 + in_num - 1}},
+                "sporadic": true,
+                "group": "gg_in{{in_num}}_channels"
+            },
+            {
+                "name": "count_long_{{in_num}}",
+                "reg_type": "press_counter",
+                "address": {{480 + in_num - 1}},
+                "sporadic": true,
+                "group": "gg_in{{in_num}}_channels"
+            },
+            {
+                "name": "count_double_{{in_num}}",
+                "reg_type": "press_counter",
+                "address": {{496 + in_num - 1}},
+                "sporadic": true,
+                "group": "gg_in{{in_num}}_channels"
+            },
+            {
+                "name": "count_shortlong_{{in_num}}",
+                "reg_type": "press_counter",
+                "address": {{512 + in_num - 1}},
+                "sporadic": true,
+                "group": "gg_in{{in_num}}_channels"
+            },
+            {% endfor -%}
+            {% for led_num in range(1, LEDS_NUMBER + 1) -%}
+            {
+                "name": "led_{{led_num}}",
+                "reg_type": "coil",
+                "address": {{led_num - 1}},
+                "type": "switch",
+                "sporadic": true,
+                "group": "g_indication"
+            },
+            {% endfor -%}
+            {
+                "name": "backlight",
+                "reg_type": "coil",
+                "address": 6,
+                "type": "switch",
+                "group": "g_indication"
+            },
+            {
+                "name": "cmd_reset_counters",
+                "reg_type": "holding",
+                "address": 100,
+                "type": "pushbutton",
+                "group": "g_general"
+            },
+            {
+                "name": "sn",
+                "reg_type": "input",
+                "address": 270,
+                "type": "text",
+                "format": "u32",
+                "group": "g_hw_info"
+            },
+            {
+                "name": "fw",
+                "reg_type": "input",
+                "address": 250,
+                "type": "text",
+                "format": "string",
+                "string_data_size": 16,
+                "enabled": false,
+                "group": "g_hw_info"
+            },
+            {
+                "name": "uptime",
+                "reg_type": "input",
+                "address": 104,
+                "format": "u32",
+                "units": "s",
+                "enabled": false,
+                "group": "g_hw_info"
+            }
+        ],
+
+        "translations": {
+            "en": {
+                "wb-wallswitch-laffey": "WB-WALLSWITCH-LAFFEY (Smart Laffey D8 RS-485 wall panel with 6 keys and WB firmware)",
+
+                {% for in_num in range(1, INPUTS_NUMBER + 1) -%}
+                "g_in{{in_num}}": "Input {{in_num}}",
+                "gg_in{{in_num}}_channels": "Channels",
+                "gg_in{{in_num}}_press_params": "Press Parameters",
+                "in{{in_num}}_debounce_time": "Debounce Time (ms)",
+                "in{{in_num}}_debounce_time_description": "For press detection must be 5-10 times less than the second press waiting time. Delays the response to presses",
+                "in{{in_num}}_long_press_time": "Long Press Time (ms)",
+                "in{{in_num}}_long_press_time_description": "A press longer than this time is long",
+                "in{{in_num}}_second_press_wait": "Second Press Waiting Time (ms)",
+                "in{{in_num}}_second_press_wait_description": "If there is no second press within this time, the press is single. 0 disables all presses except short and long. Delays the response to a short press",
+                "di_{{in_num}}": "Input {{in_num}}",
+                "count_{{in_num}}": "Input {{in_num}} Counter",
+                "count_single_{{in_num}}": "Input {{in_num}} Single Press Counter",
+                "count_long_{{in_num}}": "Input {{in_num}} Long Press Counter",
+                "count_double_{{in_num}}": "Input {{in_num}} Double Press Counter",
+                "count_shortlong_{{in_num}}": "Input {{in_num}} Shortlong Press Counter",
+                {% endfor -%}
+
+                "g_indication": "Indication",
+                {% for led_num in range(1, LEDS_NUMBER + 1) -%}
+                "led_{{led_num}}": "LED {{led_num}}",
+                "led{{led_num}}_mode": "LED {{led_num}} Mode",
+                "led{{led_num}}_mode_enum_0": "Modbus Control",
+                "led{{led_num}}_mode_enum_1": "Toggled by Input {{led_num}} Press",
+                "led{{led_num}}_mode_enum_2": "On While Input {{led_num}} Is Pressed",
+                {% endfor -%}
+                "led_brightness": "LED Brightness (%)",
+                "backlight": "Backlight",
+                "backlight_brightness": "Backlight Brightness (%)",
+
+                "g_general": "General",
+                "cmd_reset_counters": "Reset All Counters",
+
+                "g_hw_info": "HW Info",
+                "sn": "Serial Number",
+                "fw": "Firmware Version",
+                "uptime": "Uptime"
+            },
+            "ru": {
+                "wb-wallswitch-laffey": "WB-WALLSWITCH-LAFFEY (настенная панель Smart Laffey D8 RS-485 с 6 клавишами и прошивкой WB)",
+
+                {% for in_num in range(1, INPUTS_NUMBER + 1) -%}
+                "g_in{{in_num}}": "Вход {{in_num}}",
+                "gg_in{{in_num}}_channels": "Каналы",
+                "gg_in{{in_num}}_press_params": "Параметры нажатий",
+                "in{{in_num}}_debounce_time": "Время подавления дребезга (мс)",
+                "in{{in_num}}_debounce_time_description": "Для распознавания нажатий должно быть в 5-10 раз меньше времени ожидания второго нажатия. Задерживает реакцию на нажатия",
+                "in{{in_num}}_long_press_time": "Время длинного нажатия (мс)",
+                "in{{in_num}}_long_press_time_description": "Нажатие дольше этого времени считается длинным",
+                "in{{in_num}}_second_press_wait": "Время ожидания второго нажатия (мс)",
+                "in{{in_num}}_second_press_wait_description": "Если за это время второго нажатия не было, нажатие считается одиночным. 0 отключает все нажатия, кроме короткого и длинного. Задерживает реакцию на короткое нажатие",
+                "di_{{in_num}}": "Вход {{in_num}}",
+                "count_{{in_num}}": "Вход {{in_num}}: счетчик замыканий",
+                "count_single_{{in_num}}": "Вход {{in_num}}: счетчик одиночных нажатий",
+                "count_long_{{in_num}}": "Вход {{in_num}}: счетчик длинных нажатий",
+                "count_double_{{in_num}}": "Вход {{in_num}}: счетчик двойных нажатий",
+                "count_shortlong_{{in_num}}": "Вход {{in_num}}: счетчик коротких, а затем длинных нажатий",
+                {% endfor -%}
+
+                "g_indication": "Индикация",
+                {% for led_num in range(1, LEDS_NUMBER + 1) -%}
+                "led_{{led_num}}": "Индикатор {{led_num}}",
+                "led{{led_num}}_mode": "Режим индикатора {{led_num}}",
+                "led{{led_num}}_mode_enum_0": "Управление по Modbus",
+                "led{{led_num}}_mode_enum_1": "Переключается нажатием на вход {{led_num}}",
+                "led{{led_num}}_mode_enum_2": "Горит, пока нажат вход {{led_num}}",
+                {% endfor -%}
+                "led_brightness": "Яркость индикаторов (%)",
+                "backlight": "Подсветка",
+                "backlight_brightness": "Яркость подсветки (%)",
+
+                "g_general": "Общее",
+                "cmd_reset_counters": "Сбросить все счетчики",
+
+                "g_hw_info": "Данные модуля",
+                "sn": "Серийный номер",
+                "fw": "Версия прошивки",
+                "uptime": "Время работы с момента включения"
+            }
+        }
+    }
+}
