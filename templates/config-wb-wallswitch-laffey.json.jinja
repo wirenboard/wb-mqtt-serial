@@ -176,6 +176,7 @@
             },
             {
                 "name": "led_{{led_num}}_brightness",
+                "description": "brightness_description",
                 "reg_type": "holding",
                 "address": {{2000 + led_num - 1}},
                 "type": "range",
@@ -185,6 +186,7 @@
             },
             {
                 "name": "led_{{led_num}}_level",
+                "description": "brightness_description",
                 "reg_type": "holding",
                 "address": {{2100 + led_num - 1}},
                 "type": "range",
@@ -202,6 +204,7 @@
             },
             {
                 "name": "backlight_brightness",
+                "description": "brightness_description",
                 "reg_type": "holding",
                 "address": 2006,
                 "type": "range",
@@ -211,6 +214,7 @@
             },
             {
                 "name": "backlight_level",
+                "description": "brightness_description",
                 "reg_type": "holding",
                 "address": 2106,
                 "type": "range",
@@ -321,6 +325,7 @@
                 "led_fade_out_time": "LED Time to Decrease Brightness from 100% to 0 (ms)",
                 "backlight_fade_in_time": "Backlight Time to Increase Brightness from 0 to 100% (ms)",
                 "backlight_fade_out_time": "Backlight Time to Decrease Brightness from 100% to 0 (ms)",
+                "brightness_description": "Saved in the device; written often, it is saved at most once in 30 minutes, so after a power loss the value may be up to 30 minutes older",
                 "fade_time_description": "Brightness follows a gamma curve (brightness grows as the square of time); a smaller change takes a shorter time. 0 - at once",
 
                 "g_general": "General",
@@ -372,6 +377,7 @@
                 "led_fade_out_time": "Время уменьшения яркости индикаторов со 100% до 0 (мс)",
                 "backlight_fade_in_time": "Время увеличения яркости подсветки с 0 до 100% (мс)",
                 "backlight_fade_out_time": "Время уменьшения яркости подсветки со 100% до 0 (мс)",
+                "brightness_description": "Сохраняется в устройстве; при частой записи - не чаще раза в 30 минут, поэтому после пропадания питания значение может оказаться старше, до 30 минут",
                 "fade_time_description": "Яркость меняется по гамма-кривой (растёт как квадрат времени); меньшее изменение занимает меньше времени. 0 - сразу",
 
                 "g_general": "Общее",
