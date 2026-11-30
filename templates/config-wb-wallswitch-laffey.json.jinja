@@ -325,8 +325,8 @@
                 "led_fade_out_time": "LED Time to Decrease Brightness from 100% to 0 (ms)",
                 "backlight_fade_in_time": "Backlight Time to Increase Brightness from 0 to 100% (ms)",
                 "backlight_fade_out_time": "Backlight Time to Decrease Brightness from 100% to 0 (ms)",
-                "brightness_description": "Saved in the device; written often, it is saved at most once in 30 minutes, so after a power loss the value may be up to 30 minutes older",
-                "fade_time_description": "Brightness follows a gamma curve (brightness grows as the square of time); a smaller change takes a shorter time. 0 - at once",
+                "brightness_description": "Saved in the device: the first 10 changes at once, then one save per 30 minutes on average (unused saves accumulate while idle), so after a power loss the value may be up to 30 minutes older",
+                "fade_time_description": "Brightness follows a gamma curve (brightness grows as the square of time); a smaller change takes a shorter time. 0 - at once. Saved to flash on every change: not for frequent writes by rules",
 
                 "g_general": "General",
                 "cmd_reset_counters": "Reset All Counters",
@@ -377,8 +377,8 @@
                 "led_fade_out_time": "Время уменьшения яркости индикаторов со 100% до 0 (мс)",
                 "backlight_fade_in_time": "Время увеличения яркости подсветки с 0 до 100% (мс)",
                 "backlight_fade_out_time": "Время уменьшения яркости подсветки со 100% до 0 (мс)",
-                "brightness_description": "Сохраняется в устройстве; при частой записи - не чаще раза в 30 минут, поэтому после пропадания питания значение может оказаться старше, до 30 минут",
-                "fade_time_description": "Яркость меняется по гамма-кривой (растёт как квадрат времени); меньшее изменение занимает меньше времени. 0 - сразу",
+                "brightness_description": "Сохраняется в устройстве: первые 10 изменений сразу, дальше в среднем одно сохранение в 30 минут (в простое запас копится), поэтому после пропадания питания значение может оказаться старше, до 30 минут",
+                "fade_time_description": "Яркость меняется по гамма-кривой (растёт как квадрат времени); меньшее изменение занимает меньше времени. 0 - сразу. Сохраняется во flash при каждом изменении: не для частой записи правилами",
 
                 "g_general": "Общее",
                 "cmd_reset_counters": "Сбросить все счетчики",
