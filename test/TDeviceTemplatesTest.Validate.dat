@@ -32949,6 +32949,8 @@ veda_vf_51
 	Work  =>  Work
 wb-wallswitch-laffey
 	backlight  =>  backlight
+	backlight_brightness  =>  backlight_brightness
+	backlight_level  =>  backlight_level
 	cmd_reset_counters  =>  cmd_reset_counters
 	count_1  =>  count_1
 	count_2  =>  count_2
@@ -32989,11 +32991,23 @@ wb-wallswitch-laffey
 	fw  =>  fw
 	hw_batch  =>  hw_batch
 	led_1  =>  led_1
+	led_1_brightness  =>  led_1_brightness
+	led_1_level  =>  led_1_level
 	led_2  =>  led_2
+	led_2_brightness  =>  led_2_brightness
+	led_2_level  =>  led_2_level
 	led_3  =>  led_3
+	led_3_brightness  =>  led_3_brightness
+	led_3_level  =>  led_3_level
 	led_4  =>  led_4
+	led_4_brightness  =>  led_4_brightness
+	led_4_level  =>  led_4_level
 	led_5  =>  led_5
+	led_5_brightness  =>  led_5_brightness
+	led_5_level  =>  led_5_level
 	led_6  =>  led_6
+	led_6_brightness  =>  led_6_brightness
+	led_6_level  =>  led_6_level
 	mcu_voltage  =>  mcu_voltage
 	mcu_voltage_min  =>  mcu_voltage_min
 	sn  =>  sn

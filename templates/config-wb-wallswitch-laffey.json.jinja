@@ -94,24 +94,6 @@
                 "group": "g_indication"
             },
             {% endfor -%}
-            {
-                "id": "led_brightness",
-                "address": 910,
-                "reg_type": "holding",
-                "min": 0,
-                "max": 100,
-                "default": 100,
-                "group": "g_indication"
-            },
-            {
-                "id": "backlight_brightness",
-                "address": 911,
-                "reg_type": "holding",
-                "min": 0,
-                "max": 100,
-                "default": 50,
-                "group": "g_indication"
-            },
             {% for item in [["led", 0], ["backlight", 1]] -%}
             {
                 "id": "{{item[0]}}_fade_in_time",
@@ -192,12 +174,48 @@
                 "sporadic": true,
                 "group": "g_indication"
             },
+            {
+                "name": "led_{{led_num}}_brightness",
+                "reg_type": "holding",
+                "address": {{2000 + led_num - 1}},
+                "type": "range",
+                "max": 100,
+                "units": "%",
+                "group": "g_indication"
+            },
+            {
+                "name": "led_{{led_num}}_level",
+                "reg_type": "holding",
+                "address": {{2100 + led_num - 1}},
+                "type": "range",
+                "max": 65535,
+                "enabled": false,
+                "group": "g_indication"
+            },
             {% endfor -%}
             {
                 "name": "backlight",
                 "reg_type": "coil",
                 "address": 6,
                 "type": "switch",
+                "group": "g_indication"
+            },
+            {
+                "name": "backlight_brightness",
+                "reg_type": "holding",
+                "address": 2006,
+                "type": "range",
+                "max": 100,
+                "units": "%",
+                "group": "g_indication"
+            },
+            {
+                "name": "backlight_level",
+                "reg_type": "holding",
+                "address": 2106,
+                "type": "range",
+                "max": 65535,
+                "enabled": false,
                 "group": "g_indication"
             },
             {
@@ -289,14 +307,16 @@
                 "g_indication": "Indication",
                 {% for led_num in range(1, LEDS_NUMBER + 1) -%}
                 "led_{{led_num}}": "LED {{led_num}}",
+                "led_{{led_num}}_brightness": "LED {{led_num}} Brightness",
+                "led_{{led_num}}_level": "LED {{led_num}} Brightness (16 bit)",
                 "led{{led_num}}_mode": "LED {{led_num}} Mode",
                 "led{{led_num}}_mode_enum_0": "Modbus Control",
                 "led{{led_num}}_mode_enum_1": "Toggled By Input {{led_num}} Press",
                 "led{{led_num}}_mode_enum_2": "On While Input {{led_num}} Is Pressed",
                 {% endfor -%}
-                "led_brightness": "LED Brightness (%)",
                 "backlight": "Backlight",
-                "backlight_brightness": "Backlight Brightness (%)",
+                "backlight_brightness": "Backlight Brightness",
+                "backlight_level": "Backlight Brightness (16 bit)",
                 "led_fade_in_time": "LED Time to Increase Brightness from 0 to 100% (ms)",
                 "led_fade_out_time": "LED Time to Decrease Brightness from 100% to 0 (ms)",
                 "backlight_fade_in_time": "Backlight Time to Increase Brightness from 0 to 100% (ms)",
@@ -338,14 +358,16 @@
                 "g_indication": "Индикация",
                 {% for led_num in range(1, LEDS_NUMBER + 1) -%}
                 "led_{{led_num}}": "Индикатор {{led_num}}",
+                "led_{{led_num}}_brightness": "Яркость индикатора {{led_num}}",
+                "led_{{led_num}}_level": "Яркость индикатора {{led_num}} (16 бит)",
                 "led{{led_num}}_mode": "Режим индикатора {{led_num}}",
                 "led{{led_num}}_mode_enum_0": "Управление по Modbus",
                 "led{{led_num}}_mode_enum_1": "Переключается нажатием на вход {{led_num}}",
                 "led{{led_num}}_mode_enum_2": "Горит, пока нажат вход {{led_num}}",
                 {% endfor -%}
-                "led_brightness": "Яркость индикаторов (%)",
                 "backlight": "Подсветка",
-                "backlight_brightness": "Яркость подсветки (%)",
+                "backlight_brightness": "Яркость подсветки",
+                "backlight_level": "Яркость подсветки (16 бит)",
                 "led_fade_in_time": "Время увеличения яркости индикаторов с 0 до 100% (мс)",
                 "led_fade_out_time": "Время уменьшения яркости индикаторов со 100% до 0 (мс)",
                 "backlight_fade_in_time": "Время увеличения яркости подсветки с 0 до 100% (мс)",
