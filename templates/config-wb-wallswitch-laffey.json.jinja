@@ -252,6 +252,15 @@
                 "units": "V",
                 "enabled": false,
                 "group": "g_hw_info"
+            },
+            {
+                "name": "mcu_voltage_min",
+                "reg_type": "input",
+                "address": 119,
+                "scale": 0.001,
+                "units": "V",
+                "enabled": false,
+                "group": "g_hw_info"
             }
         ],
 
@@ -302,7 +311,8 @@
                 "hw_batch": "HW Batch Number",
                 "fw": "Firmware Version",
                 "uptime": "Uptime",
-                "mcu_voltage": "MCU Voltage"
+                "mcu_voltage": "MCU Voltage",
+                "mcu_voltage_min": "Min MCU Voltage Since Startup"
             },
             "ru": {
                 "wb-wallswitch-laffey": "WB-WALLSWITCH-LAFFEY (настенная панель Smart Laffey D8 RS-485 с 6 клавишами и прошивкой WB)",
@@ -350,7 +360,8 @@
                 "hw_batch": "Номер партии",
                 "fw": "Версия прошивки",
                 "uptime": "Время работы с момента включения",
-                "mcu_voltage": "Напряжение питания МК"
+                "mcu_voltage": "Напряжение питания МК",
+                "mcu_voltage_min": "Мин. напряжение питания МК с момента включения"
             }
         }
     }

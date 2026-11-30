@@ -32995,6 +32995,7 @@ wb-wallswitch-laffey
 	led_5  =>  led_5
 	led_6  =>  led_6
 	mcu_voltage  =>  mcu_voltage
+	mcu_voltage_min  =>  mcu_voltage_min
 	sn  =>  sn
 	uptime  =>  uptime
 wb_mao4_20ma
