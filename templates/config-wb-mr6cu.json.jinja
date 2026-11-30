@@ -6,6 +6,7 @@
     {% set _ = curtain_free_cond.append("isDefined(curtain" ~ curtain_num ~ "_mode)==0||curtain" ~ curtain_num ~ "_mode==0") -%}
 {% endfor -%}
 {% set TIMER_AUTORESET_FW = "1.28.0" -%}
+{% set PER_OUTPUT_POWER_ON_FW = "1.30.0" -%}
 {# (fw, min) of the curtain open and close time: 0 (no timeout) is allowed since 1.24.0 -#}
 {% set CURTAIN_TIME_FW_VARIANTS = [("", 1), ("1.24.0", 0)] -%}
 {
@@ -32,6 +33,11 @@
             {
                 "title": "Outputs",
                 "id": "g_outputs"
+            },
+            {
+                "title": "Power-On State Of Each Output",
+                "id": "gg_outputs_power_on_state",
+                "group": "g_outputs"
             },
             {
                 "title": "Output Safe State",
@@ -125,19 +131,24 @@
         ],
 
         "parameters": [
+            {% for per_output_fw in ["", PER_OUTPUT_POWER_ON_FW] -%}
             {
                 "id": "outputs_restore_state",
                 "title": "Outputs State After Power On",
                 "description": "outputs_state_after_power_on_actuators_description",
                 "address": 6,
                 "reg_type": "holding",
-                "enum": [0, 1],
+                {% if per_output_fw -%}
+                "fw": "{{per_output_fw}}",
+                {% endif -%}
+                "enum": [0, 1{% if per_output_fw %}, 3{% endif %}],
                 "default": 0,
-                "enum_titles": ["Switch Output To Safe State", "Restore Last State"],
+                "enum_titles": ["Switch Output To Safe State", "Restore Last State"{% if per_output_fw %}, "Set For Each Output"{% endif %}],
                 "condition": "{{ curtain_free_cond | join('||') }}",
                 "order": 1,
                 "group": "g_outputs"
             },
+            {% endfor -%}
             {
                 "id": "safety_timer_s",
                 "title": "Safety Poll Timeout (s)",
@@ -152,6 +163,23 @@
             },
             {% for out_num in range(1, OUTPUTS_NUMBER + 1) -%}
             {% set curtain_num = (out_num + 1) // 2 -%}
+            {
+                "id": "out{{out_num}}_power_on_state",
+                "title": "Output {{out_num}}",
+                "group": "gg_outputs_power_on_state",
+                "order": {{out_num}},
+                "address": {{980 + out_num - 1}},
+                "reg_type": "holding",
+                "default": 0,
+                "fw": "{{PER_OUTPUT_POWER_ON_FW}}",
+                "enum": [0, 1, 2],
+                "enum_titles": [
+                    "Turn Off",
+                    "Turn On",
+                    "Restore Last State"
+                ],
+                "condition": "outputs_restore_state==3&&(isDefined(curtain{{curtain_num}}_mode)==0||curtain{{curtain_num}}_mode==0)"
+            },
             {
                 "id": "out{{out_num}}_safe_state",
                 "title": "Output {{out_num}}",
@@ -769,6 +797,10 @@
                 "Safety Poll Timeout (s)": "Таймаут потери связи (с)",
                 "poll_timeout_description": "Время отсутствия опроса в секундах, после которого будет активирован безопасный режим. Действия в безопасном режиме настраиваются отдельно",
                 "Outputs State After Power On": "Состояние выходов при подаче питания",
+                "Set For Each Output": "Задать для каждого выхода",
+                "Power-On State Of Each Output": "Состояние каждого выхода при подаче питания",
+                "Turn Off": "Выключить",
+                "Turn On": "Включить",
 
                 "Curtains Control": "Управление приводом",
                 "Open time (s)": "Время открытия (с)",

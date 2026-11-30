@@ -1,3 +1,12 @@
+wb-mqtt-serial (2.301.0) stable; urgency=medium
+
+  * WB-MR templates: add the "Set For Each Output" option of the outputs state
+    after power on and the power-on state of each output: off, on, restore
+    last state, according to input state. They are shown only for firmware
+    1.30.0 and newer
+
+ -- Ilia Skochilov <ilia.skochilov@wirenboard.com>  Mon, 30 Nov 2026 17:49:03 +0300
+
 wb-mqtt-serial (2.300.0) stable; urgency=medium
 
   * Add Ridan R-KI 230 (fw 1.5-2.2) temperature controller template
