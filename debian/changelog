@@ -6,6 +6,8 @@ wb-mqtt-serial (2.301.0) stable; urgency=medium
     1.30.0 and newer
   * WB-MR templates: rename "Outputs State After Power On" to "Power-On Command"
     and its options to name the outputs
+  * WB-MWAC v.2, WB-MIR, WB-MSW templates: use the same title and description of
+    the safety poll timeout as the other templates
 
  -- Ilia Skochilov <ilia.skochilov@wirenboard.com>  Mon, 30 Nov 2026 17:49:03 +0300
 
