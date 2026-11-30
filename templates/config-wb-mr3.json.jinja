@@ -88,11 +88,6 @@
                 "id": "g_outputs"
             },
             {
-                "title": "Power-On State Of Each Output",
-                "id": "gg_outputs_power_on_state",
-                "group": "g_outputs"
-            },
-            {
                 "title": "Output Safe State",
                 "id": "gg_outputs_safe_state",
                 "group": "g_outputs"
@@ -440,8 +435,8 @@
             {
                 "id": "out{{out_num}}_power_on_state",
                 "title": "Output {{out_num}}",
-                "group": "gg_outputs_power_on_state",
-                "order": {{out_num}},
+                "group": "g_outputs",
+                "order": {{out_num + 1}},
                 "address": {{980 + out_num - 1}},
                 "reg_type": "holding",
                 "default": 0,
@@ -667,7 +662,7 @@
             {% for per_output_fw in ["", PER_OUTPUT_POWER_ON_FW] -%}
             {
                 "id": "outputs_restore_state",
-                "title": "Outputs State After Power On",
+                "title": "Power-On Command",
                 {% if any_latching -%}
                 "description": "outputs_state_after_power_on_description",
                 {% else -%}
@@ -680,7 +675,7 @@
                 {% endif -%}
                 "enum": [0, 1{% if any_latching %}, 2{% endif %}{% if per_output_fw %}, 3{% endif %}],
                 "default": 0,
-                "enum_titles": ["Switch Output To Safe State", "Restore Last State"{% if any_latching %}, "According To Inputs"{% endif %}{% if per_output_fw %}, "Set For Each Output"{% endif %}],
+                "enum_titles": ["Switch Outputs To Safe State", "Restore Last State Of Outputs"{% if any_latching %}, "Switch Outputs According To Input States"{% endif %}{% if per_output_fw %}, "Set Separately For Each Output"{% endif %}],
                 "condition": "{{ restore_cond }}",
                 "order": 1,
                 "group": "g_outputs"
@@ -1218,7 +1213,7 @@
                 "Input {{in_num}} Shortlong Press Counter": "Input {{in_num}} Short Then Long Press Counter",
                 {% endfor -%}
 
-                "outputs_state_after_power_on_description": "Warning! The \"According To Inputs\" option applies only to inputs in \"Latching Switch\" mode. It will be ignored for all other inputs. The setting does not apply to the outputs used for actuator control: their power-on action is set in the actuator settings",
+                "outputs_state_after_power_on_description": "Warning! The \"Switch Outputs According To Input States\" option applies only to inputs in \"Latching Switch\" mode. It will be ignored for all other inputs. The setting does not apply to the outputs used for actuator control: their power-on action is set in the actuator settings",
                 "outputs_state_after_power_on_actuators_description": "The setting does not apply to the outputs used for actuator control: their power-on action is set in the actuator settings.",
                 "baud_rate_description": "Make sure that communication with device is established before changing this parameter. Select required baud rate, save configuration and then change port baud rate to the same value.",
                 "Serial": "Serial Number",
@@ -1318,7 +1313,6 @@
                 "Switch Output To Safe State": "Перевести выход в безопасное состояние",
                 "Switch Output According To Input State": "Установить выход согласно состоянию входа",
                 "Restore Last State": "Восстановить последнее состояние",
-                "According To Inputs": "Установить согласно состоянию входов",
 
                 "Push Button": "Кнопка без фиксации",
                 "Latching Switch": "Переключатель с фиксацией",
@@ -1329,9 +1323,11 @@
 
                 "Safety Poll Timeout (s)": "Таймаут потери связи (с)",
                 "poll_timeout_description": "Время отсутствия опроса в секундах, после которого будет активирован безопасный режим. Действия в безопасном режиме настраиваются отдельно",
-                "Outputs State After Power On": "Состояние выходов при подаче питания",
-                "Set For Each Output": "Задать для каждого выхода",
-                "Power-On State Of Each Output": "Состояние каждого выхода при подаче питания",
+                "Power-On Command": "Команда при подаче питания",
+                "Switch Outputs To Safe State": "Перевести выходы в безопасное состояние",
+                "Restore Last State Of Outputs": "Восстановить последнее состояние выходов",
+                "Switch Outputs According To Input States": "Установить выходы согласно состоянию входов",
+                "Set Separately For Each Output": "Задать отдельно для каждого выхода",
 
                 "sp_title": "Короткое нажатие",
                 "lp_title": "Длинное нажатие",
@@ -1397,7 +1393,7 @@
                 "Enabled": "Активен",
                 "Disabled": "Отключен",
                 "baud_rate_description": "Перед изменением параметра убедитесь, что связь с устройством установлена. Выберите нужную скорость обмена, сохраните конфигурацию, а затем укажите в настройках порта эту же скорость.",
-                "outputs_state_after_power_on_description": "Внимание! Вариант \"Установить согласно состоянию входов\" применим только для входов в режиме \"Переключатель с фиксацией\". Для остальных входов он будет проигнорирован. Настройка не действует на выходы, используемые для управления приводом: для них действие при подаче питания задаётся в настройках привода",
+                "outputs_state_after_power_on_description": "Внимание! Вариант \"Установить выходы согласно состоянию входов\" применим только для входов в режиме \"Переключатель с фиксацией\". Для остальных входов он будет проигнорирован. Настройка не действует на выходы, используемые для управления приводом: для них действие при подаче питания задаётся в настройках привода",
                 "outputs_state_after_power_on_actuators_description": "Настройка не действует на выходы, используемые для управления приводом: для них действие при подаче питания задаётся в настройках привода.",
 
                 "Serial": "Серийный номер",

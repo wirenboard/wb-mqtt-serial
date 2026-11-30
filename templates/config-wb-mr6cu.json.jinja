@@ -1,6 +1,6 @@
 {% set OUTPUTS_NUMBER = 6 -%}
 {% set CURTAINS_NUMBER = OUTPUTS_NUMBER // 2 -%}
-{# "Outputs State After Power On" is hidden when every output is given to an actuator -#}
+{# "Power-On Command" is hidden when every output is given to an actuator -#}
 {% set curtain_free_cond = [] -%}
 {% for curtain_num in range(1, CURTAINS_NUMBER + 1) -%}
     {% set _ = curtain_free_cond.append("isDefined(curtain" ~ curtain_num ~ "_mode)==0||curtain" ~ curtain_num ~ "_mode==0") -%}
@@ -33,11 +33,6 @@
             {
                 "title": "Outputs",
                 "id": "g_outputs"
-            },
-            {
-                "title": "Power-On State Of Each Output",
-                "id": "gg_outputs_power_on_state",
-                "group": "g_outputs"
             },
             {
                 "title": "Output Safe State",
@@ -134,7 +129,7 @@
             {% for per_output_fw in ["", PER_OUTPUT_POWER_ON_FW] -%}
             {
                 "id": "outputs_restore_state",
-                "title": "Outputs State After Power On",
+                "title": "Power-On Command",
                 "description": "outputs_state_after_power_on_actuators_description",
                 "address": 6,
                 "reg_type": "holding",
@@ -143,7 +138,7 @@
                 {% endif -%}
                 "enum": [0, 1{% if per_output_fw %}, 3{% endif %}],
                 "default": 0,
-                "enum_titles": ["Switch Output To Safe State", "Restore Last State"{% if per_output_fw %}, "Set For Each Output"{% endif %}],
+                "enum_titles": ["Switch Outputs To Safe State", "Restore Last State Of Outputs"{% if per_output_fw %}, "Set Separately For Each Output"{% endif %}],
                 "condition": "{{ curtain_free_cond | join('||') }}",
                 "order": 1,
                 "group": "g_outputs"
@@ -166,8 +161,8 @@
             {
                 "id": "out{{out_num}}_power_on_state",
                 "title": "Output {{out_num}}",
-                "group": "gg_outputs_power_on_state",
-                "order": {{out_num}},
+                "group": "g_outputs",
+                "order": {{out_num + 1}},
                 "address": {{980 + out_num - 1}},
                 "reg_type": "holding",
                 "default": 0,
@@ -796,9 +791,10 @@
                 "Output Safe State": "Безопасное состояние выходов",
                 "Safety Poll Timeout (s)": "Таймаут потери связи (с)",
                 "poll_timeout_description": "Время отсутствия опроса в секундах, после которого будет активирован безопасный режим. Действия в безопасном режиме настраиваются отдельно",
-                "Outputs State After Power On": "Состояние выходов при подаче питания",
-                "Set For Each Output": "Задать для каждого выхода",
-                "Power-On State Of Each Output": "Состояние каждого выхода при подаче питания",
+                "Power-On Command": "Команда при подаче питания",
+                "Switch Outputs To Safe State": "Перевести выходы в безопасное состояние",
+                "Restore Last State Of Outputs": "Восстановить последнее состояние выходов",
+                "Set Separately For Each Output": "Задать отдельно для каждого выхода",
                 "Turn Off": "Выключить",
                 "Turn On": "Включить",
 
