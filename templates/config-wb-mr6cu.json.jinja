@@ -35,6 +35,16 @@
                 "id": "g_outputs"
             },
             {
+                "title": "Power-On Command Of Each Output",
+                "id": "gg_outputs_power_on_state",
+                "group": "g_outputs",
+                "ui_options": {
+                    "wb": {
+                        "disable_title": true
+                    }
+                }
+            },
+            {
                 "title": "Output Safe State",
                 "id": "gg_outputs_safe_state",
                 "group": "g_outputs"
@@ -161,8 +171,8 @@
             {
                 "id": "out{{out_num}}_power_on_state",
                 "title": "Output {{out_num}}",
-                "group": "g_outputs",
-                "order": {{out_num + 1}},
+                "group": "gg_outputs_power_on_state",
+                "order": {{out_num}},
                 "address": {{980 + out_num - 1}},
                 "reg_type": "holding",
                 "default": 0,

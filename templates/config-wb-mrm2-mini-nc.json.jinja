@@ -74,6 +74,16 @@
                 "id": "g_outputs"
             },
             {
+                "title": "Power-On Command Of Each Output",
+                "id": "gg_outputs_power_on_state",
+                "group": "g_outputs",
+                "ui_options": {
+                    "wb": {
+                        "disable_title": true
+                    }
+                }
+            },
+            {
                 "title": "Output Safe State",
                 "id": "gg_outputs_safe_state",
                 "group": "g_outputs"
@@ -293,8 +303,8 @@
             {
                 "id": "out{{out_num}}_power_on_state",
                 "title": "Output {{out_num}}",
-                "group": "g_outputs",
-                "order": {{out_num + 1}},
+                "group": "gg_outputs_power_on_state",
+                "order": {{out_num}},
                 "address": {{980 + out_num - 1}},
                 "reg_type": "holding",
                 "default": 0,
@@ -851,7 +861,7 @@
                 {% endfor -%}
 
                 "nc_input_mode_description": "The relay contacts are normally closed, so the output works inversely to the input: in \"Latching Switch\" mode a closed input turns the output off and an open input turns it on. The options that set the output according to the input state work the same way.",
-                "outputs_state_after_power_on_description": "Warning! The \"Switch Outputs According To Input States\" option applies only to inputs in \"Latching Switch\" mode. It will be ignored for all other inputs",
+                "outputs_state_after_power_on_description": "The \"Switch Outputs According To Input States\" option applies only to inputs in \"Latching Switch\" mode. It will be ignored for all other inputs",
                 "baud_rate_description": "Make sure that communication with device is established before changing this parameter. Select required baud rate, save configuration and then change port baud rate to the same value.",
                 "Serial": "Serial Number",
                 "FW Version": "Firmware Version",
@@ -992,7 +1002,7 @@
                 "Disabled": "Отключен",
                 "baud_rate_description": "Перед изменением параметра убедитесь, что связь с устройством установлена. Выберите нужную скорость обмена, сохраните конфигурацию, а затем укажите в настройках порта эту же скорость.",
                 "nc_input_mode_description": "Контакты реле нормально замкнутые, поэтому выход работает инверсно входу: в режиме \"Переключатель с фиксацией\" замкнутый вход отключает выход, а разомкнутый — включает. Так же работают настройки, которые устанавливают выход согласно состоянию входа.",
-                "outputs_state_after_power_on_description": "Внимание! Вариант \"Установить выходы согласно состоянию входов\" применим только для входов в режиме \"Переключатель с фиксацией\". Для остальных входов он будет проигнорирован",
+                "outputs_state_after_power_on_description": "\"Установить выходы согласно состоянию входов\" применим только для входов в режиме \"Переключатель с фиксацией\". Для остальных входов он будет проигнорирован",
 
                 "Serial": "Серийный номер",
                 "HW Batch Number": "Номер партии",

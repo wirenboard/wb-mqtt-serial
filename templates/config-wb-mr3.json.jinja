@@ -88,6 +88,16 @@
                 "id": "g_outputs"
             },
             {
+                "title": "Power-On Command Of Each Output",
+                "id": "gg_outputs_power_on_state",
+                "group": "g_outputs",
+                "ui_options": {
+                    "wb": {
+                        "disable_title": true
+                    }
+                }
+            },
+            {
                 "title": "Output Safe State",
                 "id": "gg_outputs_safe_state",
                 "group": "g_outputs"
@@ -435,8 +445,8 @@
             {
                 "id": "out{{out_num}}_power_on_state",
                 "title": "Output {{out_num}}",
-                "group": "g_outputs",
-                "order": {{out_num + 1}},
+                "group": "gg_outputs_power_on_state",
+                "order": {{out_num}},
                 "address": {{980 + out_num - 1}},
                 "reg_type": "holding",
                 "default": 0,
@@ -1213,7 +1223,7 @@
                 "Input {{in_num}} Shortlong Press Counter": "Input {{in_num}} Short Then Long Press Counter",
                 {% endfor -%}
 
-                "outputs_state_after_power_on_description": "Warning! The \"Switch Outputs According To Input States\" option applies only to inputs in \"Latching Switch\" mode. It will be ignored for all other inputs. The setting does not apply to the outputs used for actuator control: their power-on action is set in the actuator settings",
+                "outputs_state_after_power_on_description": "The \"Switch Outputs According To Input States\" option applies only to inputs in \"Latching Switch\" mode. It will be ignored for all other inputs. The setting does not apply to the outputs used for actuator control: their power-on action is set in the actuator settings",
                 "outputs_state_after_power_on_actuators_description": "The setting does not apply to the outputs used for actuator control: their power-on action is set in the actuator settings.",
                 "baud_rate_description": "Make sure that communication with device is established before changing this parameter. Select required baud rate, save configuration and then change port baud rate to the same value.",
                 "Serial": "Serial Number",
@@ -1393,7 +1403,7 @@
                 "Enabled": "Активен",
                 "Disabled": "Отключен",
                 "baud_rate_description": "Перед изменением параметра убедитесь, что связь с устройством установлена. Выберите нужную скорость обмена, сохраните конфигурацию, а затем укажите в настройках порта эту же скорость.",
-                "outputs_state_after_power_on_description": "Внимание! Вариант \"Установить выходы согласно состоянию входов\" применим только для входов в режиме \"Переключатель с фиксацией\". Для остальных входов он будет проигнорирован. Настройка не действует на выходы, используемые для управления приводом: для них действие при подаче питания задаётся в настройках привода",
+                "outputs_state_after_power_on_description": "\"Установить выходы согласно состоянию входов\" применим только для входов в режиме \"Переключатель с фиксацией\". Для остальных входов он будет проигнорирован. Настройка не действует на выходы, используемые для управления приводом: для них действие при подаче питания задаётся в настройках привода",
                 "outputs_state_after_power_on_actuators_description": "Настройка не действует на выходы, используемые для управления приводом: для них действие при подаче питания задаётся в настройках привода.",
 
                 "Serial": "Серийный номер",
