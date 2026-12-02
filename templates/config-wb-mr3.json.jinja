@@ -493,8 +493,8 @@
                 {% if safety_fw %}"enum": [0, 1, 2],{% else %}"enum": [0, 1],{% endif %}
                 "enum_titles": [
                     "No Action",
-                    "Switch Output To Safe State"{% if safety_fw %},
-                    "Switch Output According To Input State"{% endif %}
+                    "Switch To Safe State"{% if safety_fw %},
+                    "Switch According To Input State"{% endif %}
                 ]
             },
             {% endfor -%}
@@ -1319,8 +1319,6 @@
                 "Open While Pressed": "Открывать, пока кнопка нажата",
                 "Close While Pressed": "Закрывать, пока кнопка нажата",
                 "Open/Close While Pressed": "Открывать/закрывать, пока кнопка нажата",
-                "Switch Output To Safe State": "Перевести выход в безопасное состояние",
-                "Switch Output According To Input State": "Установить выход согласно состоянию входа",
                 "Switch To Safe State": "Перевести в безопасное состояние",
                 "Restore Last State": "Восстановить последнее состояние",
                 "Switch According To Input State": "Установить согласно состоянию входа",

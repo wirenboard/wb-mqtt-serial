@@ -6,6 +6,8 @@ wb-mqtt-serial (2.301.0) stable; urgency=medium
     state. They are shown only for firmware 1.30.0 and newer
   * WB-MR templates: rename "Outputs State After Power On" to "Power-On Command"
     and its options to name the outputs
+  * WB-MR templates: name the options of the safe mode action of each output
+    like the options of the per-output power-on command
   * WB-MWAC v.2, WB-MIR, WB-MSW templates: use the same title and description of
     the safety poll timeout as the other templates
 

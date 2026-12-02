@@ -392,8 +392,8 @@
                 {% if safety_fw %}"enum": [0, 1, 2],{% else %}"enum": [0, 1],{% endif %}
                 "enum_titles": [
                     "No Action",
-                    "Switch Output To Safe State"{% if safety_fw %},
-                    "Switch Output According To Input State"{% endif %}
+                    "Switch To Safe State"{% if safety_fw %},
+                    "Switch According To Input State"{% endif %}
                 ],
                 "condition": "in{{out_num}}_mode{{ '==' if latching else '!=' }}1"
             },
@@ -1009,8 +1009,6 @@
                 {% for on_close, on_open in MAPPING_MATRIX_ACTIONS -%}
                 "{{ on_close[0] }} / {{ on_open[0] }}": "{{ on_close[1] }} / {{ on_open[1] | lower }}",
                 {% endfor -%}
-                "Switch Output To Safe State": "Перевести выход в безопасное состояние",
-                "Switch Output According To Input State": "Установить выход согласно состоянию входа",
                 "Switch To Safe State": "Перевести в безопасное состояние",
                 "Restore Last State": "Восстановить последнее состояние",
                 "Switch According To Input State": "Установить согласно состоянию входа",
