@@ -5,4 +5,5 @@ buildDebSbuild defaultTargets: 'trixie-armhf trixie-arm64',
                defaultRunCoverage: true,
                defaultCoverageMin: '73',
                defaultDoCoverallsReporting: false,
-               defaultBuildNode: 'heavy-duty'
+               defaultBuildNode: 'heavy-duty',
+               defaultPublishRelease: false

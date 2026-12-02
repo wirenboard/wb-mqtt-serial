@@ -1,3 +1,9 @@
+wb-mqtt-serial (2.268.0-wb108-cb8ea449) stable; urgency=medium
+
+  * Add vendor customization
+
+ -- Nikolay Korotkiy <nikolay.korotkiy@wirenboard.com>  Tue, 01 Dec 2026 18:45:16 +0400
+
 wb-mqtt-serial (2.268.0-wb108) stable; urgency=medium
 
   * Faster polling of MTDX62-MB, the presence channel updates without
