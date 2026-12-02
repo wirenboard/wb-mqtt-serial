@@ -354,12 +354,11 @@
                 "reg_type": "holding",
                 "default": 0,
                 "fw": "{{PER_OUTPUT_POWER_ON_FW}}",
-                "enum": [0, 1, 2{% if latching %}, 3{% endif %}],
+                "enum": [0, 1{% if latching %}, 2{% endif %}],
                 "enum_titles": [
-                    "Turn On",
-                    "Turn Off",
+                    "Switch To Safe State",
                     "Restore Last State"{% if latching %},
-                    "Switch Output According To Input State"{% endif %}
+                    "Switch According To Input State"{% endif %}
                 ],
                 "condition": "outputs_restore_state==3&&in{{out_num}}_mode{{ '==' if latching else '!=' }}1"
             },
@@ -1012,7 +1011,9 @@
                 {% endfor -%}
                 "Switch Output To Safe State": "Перевести выход в безопасное состояние",
                 "Switch Output According To Input State": "Установить выход согласно состоянию входа",
+                "Switch To Safe State": "Перевести в безопасное состояние",
                 "Restore Last State": "Восстановить последнее состояние",
+                "Switch According To Input State": "Установить согласно состоянию входа",
 
                 "Push Button": "Кнопка без фиксации",
                 "Latching Switch": "Переключатель с фиксацией",

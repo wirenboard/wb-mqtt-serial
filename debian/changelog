@@ -1,9 +1,9 @@
 wb-mqtt-serial (2.301.0) stable; urgency=medium
 
   * WB-MR templates: add the "Set Separately For Each Output" option of the
-    power-on command and the power-on command of each output: off, on, restore
-    last state, according to input state. They are shown only for firmware
-    1.30.0 and newer
+    power-on command and the power-on command of each output with the same
+    options: switch to safe state, restore last state, according to input
+    state. They are shown only for firmware 1.30.0 and newer
   * WB-MR templates: rename "Outputs State After Power On" to "Power-On Command"
     and its options to name the outputs
   * WB-MWAC v.2, WB-MIR, WB-MSW templates: use the same title and description of
