@@ -428,6 +428,9 @@ void ReadRegisterList(TPort& port,
 Json::Value RawValueToJSON(const TRegisterConfig& reg, TRegisterValue val)
 {
     auto str = ConvertFromRawValue(reg, val);
+    if (reg.IsString()) {
+        return str;
+    }
     try {
         if (str.find('.') == std::string::npos) {
             if (str.at(0) == '-') {
