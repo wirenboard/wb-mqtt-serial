@@ -304,6 +304,45 @@
                 "group": "air_quality"
             },
             {
+                "name": "CO2 Calibration State",
+                "reg_type": "input",
+                "address": 380,
+                "fw": "4.41.0",
+                "type": "value",
+                "format": "u16",
+                "enabled": false,
+                "group": "air_quality"
+            },
+            {
+                "name": "CO2 Baseline",
+                "reg_type": "input",
+                "address": 381,
+                "fw": "4.41.0",
+                "type": "value",
+                "format": "u16",
+                "enabled": false,
+                "group": "air_quality"
+            },
+            {
+                "name": "CO2 Baseline Changes",
+                "reg_type": "input",
+                "address": 382,
+                "fw": "4.41.0",
+                "type": "value",
+                "format": "u16",
+                "enabled": false,
+                "group": "air_quality"
+            },
+            {
+                "name": "CO2 Calibration Restore",
+                "reg_type": "holding",
+                "address": 302,
+                "fw": "4.41.0",
+                "type": "pushbutton",
+                "enabled": false,
+                "group": "air_quality"
+            },
+            {
                 "name": "TH Sensor Heater Enabled",
                 "address": 2,
                 "reg_type": "coil",
@@ -3377,6 +3416,10 @@
                 "CO2": "CO₂",
                 "CO2 Reference Sensor Value": "CO₂ Reference Sensor Value",
                 "CO2 Autocalibration Period": "CO₂ Autocalibration Period",
+                "CO2 Calibration State": "CO₂ Calibration State",
+                "CO2 Baseline": "CO₂ Baseline (R0)",
+                "CO2 Baseline Changes": "CO₂ Baseline Changes Since Power-up",
+                "CO2 Calibration Restore": "Restore CO₂ Sensor Calibration from Backup",
                 "CO2 Sensor Installed": "CO₂ Sensor Installed",
                 "CO2 Sensor Type": "CO₂ Sensor Type",
                 "CO2 Sensor Software Version": "CO₂ Sensor Software Version",
@@ -3697,6 +3740,10 @@
                 "Sound ADC Offset": "Смещение Low Gain ADC",
                 "CO2 Reference Sensor Value": "Значение референсного датчика CO₂",
                 "CO2 Autocalibration Period": "Период автокалибровки датчика CO₂",
+                "CO2 Calibration State": "Состояние калибровки датчика CO₂",
+                "CO2 Baseline": "Бейзлайн датчика CO₂ (R0)",
+                "CO2 Baseline Changes": "Изменений бейзлайна CO₂ с включения",
+                "CO2 Calibration Restore": "Восстановить калибровку датчика CO₂ из копии",
                 "CO2 Sensor Installed": "Датчик CO₂ установлен",
                 "CO2 Sensor Type": "Тип датчика CO₂",
                 "CO2 Sensor Software Version": "Версия ПО датчика CO₂",

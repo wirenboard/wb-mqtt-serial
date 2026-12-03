@@ -1,3 +1,10 @@
+wb-mqtt-serial (2.300.3) stable; urgency=medium
+
+  * WB-MSW v.4: NS8 CO2 sensor calibration backup channels (firmware 4.41.0):
+    calibration state, baseline R0 with its change counter, restore button
+
+ -- Egor Panchenko <egor.panchenko@wirenboard.com>  Fri, 04 Dec 2026 00:28:59 +0300
+
 wb-mqtt-serial (2.300.2) stable; urgency=medium
 
   * Fix Dooya 82 Voltage switch register address (0x27 -> 0x28)
