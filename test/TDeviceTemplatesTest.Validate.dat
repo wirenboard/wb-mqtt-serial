@@ -27614,6 +27614,10 @@ WB-MSW v.4
 	Buzzer  =>  Buzzer
 	CO2  =>  CO2
 	CO2 Autocalibration Period  =>  CO2 Autocalibration Period
+	CO2 Baseline  =>  CO2 Baseline
+	CO2 Baseline Changes  =>  CO2 Baseline Changes
+	CO2 Calibration Restore  =>  CO2 Calibration Restore
+	CO2 Calibration State  =>  CO2 Calibration State
 	CO2 Reference Sensor Value  =>  CO2 Reference Sensor Value
 	CO2 Sensor Installed  =>  CO2 Sensor Installed
 	CO2 Sensor Software Version  =>  CO2 Sensor Software Version
