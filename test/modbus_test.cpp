@@ -34,6 +34,7 @@ protected:
 
     PRegister ModbusHoldingU16WithAddressWrite;
     PRegister ModbusHoldingU16WithWriteBitOffset;
+    PRegister ModbusInputU16WithHoldingWrite;
 
     PRegister ModbusHoldingStringRead;
     PRegister ModbusHoldingStringWrite;
@@ -86,6 +87,16 @@ void TModbusTest::SetUp()
 
     ModbusHoldingU16WithWriteBitOffset =
         ModbusDev->AddRegister(TRegisterConfig::Create(Modbus::REG_HOLDING, regAddrDesc, RegisterFormat::U16));
+
+    TRegisterDesc regWriteRegTypeDesc;
+    regWriteRegTypeDesc.Address = std::make_shared<TUint32RegisterAddress>(130);
+    regWriteRegTypeDesc.WriteAddress = std::make_shared<TUint32RegisterAddress>(135);
+
+    auto inputWithHoldingWriteConfig =
+        TRegisterConfig::Create(Modbus::REG_INPUT, regWriteRegTypeDesc, RegisterFormat::U16);
+    inputWithHoldingWriteConfig->WriteType = Modbus::REG_HOLDING;
+    inputWithHoldingWriteConfig->WriteTypeName = "holding";
+    ModbusInputU16WithHoldingWrite = ModbusDev->AddRegister(inputWithHoldingWriteConfig);
 
     TRegisterDesc regStringDesc;
     regStringDesc.Address = std::make_shared<TUint32RegisterAddress>(120);
@@ -239,6 +250,29 @@ TEST_F(TModbusTest, WriteHoldingRegiterWithWriteAddress)
     EXPECT_EQ(GetUint32RegisterAddress(ModbusHoldingU16WithAddressWrite->GetConfig()->GetWriteAddress()), 115);
 
     EXPECT_NO_THROW(ModbusDev->WriteRegister(*SerialPort, ModbusHoldingU16WithAddressWrite, 0x119C));
+}
+
+TEST_F(TModbusTest, ReadInputRegiterWithHoldingWriteRegType)
+{
+    EnqueueInputReadU16ResponseWithWriteRegType();
+
+    auto range = ModbusDev->CreateRegisterRange();
+    range->Add(*SerialPort, ModbusInputU16WithHoldingWrite, std::chrono::milliseconds::max());
+    ModbusDev->ReadRegisterRange(*SerialPort, range);
+    auto registerList = range->RegisterList();
+    EXPECT_EQ(registerList.size(), 1);
+    auto reg = registerList.front();
+    EXPECT_EQ(GetUint32RegisterAddress(reg->GetConfig()->GetAddress()), 130);
+    EXPECT_FALSE(reg->GetErrorState().test(TRegister::TError::ReadError));
+    EXPECT_EQ(reg->GetValue(), 0x15);
+}
+
+TEST_F(TModbusTest, WriteInputRegiterWithHoldingWriteRegType)
+{
+    EnqueueHoldingWriteU16ResponseWithWriteRegType();
+    EXPECT_EQ(GetUint32RegisterAddress(ModbusInputU16WithHoldingWrite->GetConfig()->GetWriteAddress()), 135);
+
+    EXPECT_NO_THROW(ModbusDev->WriteRegister(*SerialPort, ModbusInputU16WithHoldingWrite, 0x119C));
 }
 
 TEST_F(TModbusTest, ReadHoldingRegiterWithOffsetWriteOptions)
@@ -1100,9 +1134,26 @@ TEST_F(TModbusContinuousRegisterReadTest, Supported)
     }
 }
 
+TEST_F(TModbusContinuousRegisterReadTest, AlreadyEnabled)
+{
+    EnqueueContinuousReadEnableResponse(TContinuousReadState::ENABLED);
+    EnqueueContinuousReadHoldingResponse();
+    EnqueueContinuousReadCoilResponse(false);
+    Note() << "LoopOnce() [one by one]";
+    for (auto i = 0; i < 5; ++i) {
+        SerialDriver->LoopOnce();
+    }
+    EnqueueContinuousReadHoldingResponse(false);
+    EnqueueContinuousReadCoilResponse(false);
+    Note() << "LoopOnce() [continuous]";
+    for (auto i = 0; i < 4; ++i) {
+        SerialDriver->LoopOnce();
+    }
+}
+
 TEST_F(TModbusContinuousRegisterReadTest, NotSupported)
 {
-    EnqueueContinuousReadEnableResponse(false);
+    EnqueueContinuousReadEnableResponse(TContinuousReadState::UNSUPPORTED);
     EnqueueContinuousReadHoldingResponse();
     EnqueueContinuousReadCoilResponse();
     Note() << "LoopOnce() [one by one]";
@@ -1260,6 +1311,60 @@ TEST_F(TModbusPushbuttonPublishTest, DuplicateValues)
             driver->OnValueRead(reg);
         }
     }
+}
+
+class TModbusChannelTitlePublishTest: public TSerialDeviceIntegrationTest
+{
+protected:
+    const char* ConfigPath() const override
+    {
+        return "configs/config-modbus-channel-title-test.json";
+    }
+    std::string GetTemplatePath() const override
+    {
+        return "device-templates/";
+    }
+};
+
+// Check that a title from the device config is published in the control's meta instead of the template's name
+// and its translations. MQTT id of the control is not changed
+TEST_F(TModbusChannelTitlePublishTest, Meta)
+{
+    // Controls meta is published on driver creation in SetUp(), nothing else to do here
+}
+
+class TModbusMaxPublishIntervalTest: public TSerialDeviceIntegrationTest
+{
+protected:
+    void SetUp() override
+    {
+        TSerialDeviceIntegrationTest::SetUp();
+        SetMode(E_Normal);
+    }
+    const char* ConfigPath() const override
+    {
+        return "configs/config-modbus-max-publish-interval-test.json";
+    }
+};
+
+// Check that a channel value is published after max_publish_interval even if it hasn't changed,
+// and channels with zero max_publish_interval are not published
+TEST_F(TModbusMaxPublishIntervalTest, PublishUnchangedValues)
+{
+    auto driver = SerialDriver->GetPortDrivers().front();
+    auto& regs = driver->GetSerialClient()->GetDevices().front()->GetRegisters();
+    for (auto reg: regs) {
+        reg->SetValue(TRegisterValue{1});
+        driver->OnValueRead(reg);
+    }
+
+    auto now = std::chrono::steady_clock::now();
+
+    Note() << "PublishExpiredValues() [interval is not expired]";
+    driver->PublishExpiredValues(now + std::chrono::seconds(9));
+
+    Note() << "PublishExpiredValues() [interval is expired]";
+    driver->PublishExpiredValues(now + std::chrono::seconds(11));
 }
 
 class TModbusUnsupportedChannelTest: public TSerialDeviceIntegrationTest, public TModbusExpectations

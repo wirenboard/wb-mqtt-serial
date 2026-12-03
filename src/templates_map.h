@@ -13,10 +13,18 @@ struct TDeviceTemplate
 {
     std::string Type;
 
+    //! validatorMutex guards the validator shared by the templates
     TDeviceTemplate(const std::string& type,
                     const std::string& protocol,
                     std::shared_ptr<WBMQTT::JSON::TValidator> validator,
+                    std::shared_ptr<std::mutex> validatorMutex,
                     const std::string& filePath);
+
+    //! A template without a file
+    //! @throws std::runtime_error if the template is invalid
+    TDeviceTemplate(const Json::Value& root,
+                    std::shared_ptr<WBMQTT::JSON::TValidator> validator,
+                    std::shared_ptr<std::mutex> validatorMutex);
 
     void SetDeprecated();
     void SetUserDefined();
@@ -44,6 +52,7 @@ private:
     bool UserDefined;
     std::vector<TDeviceTemplateHardware> Hardware;
     std::shared_ptr<WBMQTT::JSON::TValidator> Validator;
+    std::shared_ptr<std::mutex> ValidatorMutex;
     std::string FilePath;
     Json::Value Template;
     bool Subdevices;
@@ -63,6 +72,9 @@ class TTemplateMap
 
     std::shared_ptr<WBMQTT::JSON::TValidator> Validator;
 
+    //! The validator caches regexes while it validates, it is used by the templates as well
+    std::shared_ptr<std::mutex> ValidatorMutex = std::make_shared<std::mutex>();
+
     std::mutex Mutex;
 
     std::string PreferredTemplatesDir;
@@ -70,7 +82,12 @@ class TTemplateMap
     std::string UserTemplatesDir;
 
     PDeviceTemplate MakeTemplateFromJson(const Json::Value& data, const std::string& filePath);
+    bool IsPreferredTemplatePath(const std::string& path) const;
     std::string DeleteTemplateUnsafe(const std::string& path);
+    //! deletedType is the type of the template of the path removed before
+    std::vector<std::string> InsertTemplateUnsafe(PDeviceTemplate deviceTemplate,
+                                                  const std::string& path,
+                                                  const std::string& deletedType);
 
 public:
     TTemplateMap() = default;
@@ -105,6 +122,13 @@ public:
      */
     std::vector<std::string> UpdateTemplate(const std::string& filePath);
 
+    //! Thread-safe. The template is not bound to the file, the path sets only its place among the templates of the type
+    //! @throws std::runtime_error if the template is invalid
+    void AddTemplate(const Json::Value& root, const std::string& filePath);
+
+    //! Thread-safe
+    std::shared_ptr<TTemplateMap> Clone();
+
     /**
      * @brief Notify about deletion of template file
      *
@@ -125,6 +149,7 @@ public:
     /**
      * @brief Validate device template JSON the same way as its first use does:
      *        templates schema, condition expressions, parameter address consistency,
+     *        register reading properties of parameters used in conditions,
      *        subdevices nesting. Doesn't modify the template
      *
      * @param templateRoot device template file contents
@@ -138,6 +163,8 @@ public:
      * @return template loaded from user templates directory or nullptr if there is no such template
      */
     PDeviceTemplate FindUserDefinedTemplate(const std::string& deviceType);
+
+    const std::string& GetUserTemplatesDir() const;
 };
 
 typedef std::shared_ptr<TTemplateMap> PTemplateMap;

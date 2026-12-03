@@ -8,30 +8,22 @@
 
 namespace
 {
-    std::string ReadWbRegister(TPort& port, PRPCDeviceLoadConfigRequest rpcRequest, const std::string& registerName)
-    {
-        std::string error;
-        try {
-            auto config = WbRegisters::GetRegisterConfig(registerName);
-            TRegisterValue value;
-            ReadModbusRegister(port, *rpcRequest, config, value);
-            return value.Get<std::string>();
-        } catch (const Modbus::TErrorBase& err) {
-            error = err.what();
-        } catch (const TResponseTimeoutException& e) {
-            error = e.what();
-        }
-        LOG(Warn) << port.GetDescription() << " modbus:" << rpcRequest->Device->DeviceConfig()->SlaveId
-                  << " unable to read \"" << registerName << "\" register: " << error;
-        throw TRPCException(error, TRPCResultCode::RPC_WRONG_PARAM_VALUE);
-    }
-
     std::string ReadDeviceModel(TPort& port, PRPCDeviceLoadConfigRequest rpcRequest)
     {
         try {
-            return ReadWbRegister(port, rpcRequest, WbRegisters::DEVICE_MODEL_EX_REGISTER_NAME);
-        } catch (const Modbus::TErrorBase& err) {
-            return ReadWbRegister(port, rpcRequest, WbRegisters::DEVICE_MODEL_REGISTER_NAME);
+            auto traits = MakeModbusTraits(rpcRequest->ProtocolParams.protocol->GetName());
+            auto slaveId = GetModbusSlaveId(*rpcRequest->Device);
+            return Modbus::ReadWbDeviceModel(*traits,
+                                             port,
+                                             slaveId,
+                                             std::chrono::microseconds(0),
+                                             rpcRequest->ResponseTimeout,
+                                             rpcRequest->FrameTimeout);
+        } catch (const std::exception& e) {
+            auto config = WbRegisters::GetRegisterConfig(WbRegisters::DEVICE_MODEL_REGISTER_NAME);
+            auto error = "Failed to read device model <holding: " + config->GetAddress().ToString() + ">: " + e.what();
+            LOG(Warn) << port.GetDescription() << " " << rpcRequest->Device->ToString() << ": " << error;
+            throw TRPCException(error, TRPCResultCode::RPC_WRONG_PARAM_VALUE);
         }
     }
 
@@ -80,21 +72,22 @@ namespace
         }
 
         Json::Value templateParams = rpcRequest->DeviceTemplate->GetTemplate()["parameters"];
-        if (templateParams.empty()) {
+        // A template without parameters still has a firmware version and a model to report
+        if (templateParams.empty() && !rpcRequest->Device->IsWbDevice()) {
             rpcRequest->OnResult(Json::Value(Json::objectValue));
             return;
         }
 
-        std::string id = rpcRequest->ParametersCache.GetId(*port, rpcRequest->Device->DeviceConfig()->SlaveId);
+        std::string id = rpcRequest->ParametersCache->GetId(*port, rpcRequest->Device->DeviceConfig()->SlaveId);
         std::string deviceModel;
-        Json::Value parameters;
+        Json::Value parameters(Json::objectValue);
         if (rpcRequest->DeviceFromConfig && !rpcRequest->Force) {
-            if (rpcRequest->ParametersCache.Contains(id)) {
-                Json::Value cache = rpcRequest->ParametersCache.Get(id);
+            if (rpcRequest->ParametersCache->Contains(id)) {
+                Json::Value cache = rpcRequest->ParametersCache->Get(id);
                 deviceModel = cache["model"].asString();
                 parameters = cache["parameters"];
             }
-            if (parameters.isNull()) {
+            if (parameters.empty()) {
                 LoadConfigParameters(port, rpcRequest, parameters);
             }
         }
@@ -102,20 +95,24 @@ namespace
         port->SkipNoise();
         PrepareSession(*port, rpcRequest->Device, MAX_RPC_RETRIES);
 
-        if (rpcRequest->Device->IsWbDevice()) {
-            CheckTemplate(port, rpcRequest, deviceModel);
-        }
+        try {
+            if (rpcRequest->Device->IsWbDevice()) {
+                CheckTemplate(port, rpcRequest, deviceModel);
+            }
 
-        auto registerList = CreateRegisterList(rpcRequest->ProtocolParams,
-                                               rpcRequest->Device,
-                                               templateParams,
-                                               parameters,
-                                               rpcRequest->Device->GetWbFwVersion(),
-                                               rpcRequest->Device->IsWbDevice(),
-                                               true /* filterReadOnly */);
-        ReadRegisterList(*port, rpcRequest->Device, registerList, MAX_RPC_RETRIES);
-        GetRegisterListParameters(registerList, parameters);
-        MarkUnsupportedRegisterItems(*port, *rpcRequest, registerList, parameters);
+            auto registerList = CreateParametersRegisterList(rpcRequest->ProtocolParams,
+                                                             rpcRequest->Device,
+                                                             templateParams,
+                                                             parameters);
+            TRPCRegisterErrors errors;
+            ReadRegisterList(*port, rpcRequest->Device, registerList, errors, MAX_RPC_RETRIES);
+            MarkUnsupportedRegisterItems(*port, *rpcRequest, registerList, &parameters);
+            GetRegisterListParameters(registerList, parameters);
+        } catch (...) {
+            EndSession(*port, rpcRequest->Device);
+            throw;
+        }
+        EndSession(*port, rpcRequest->Device);
 
         Json::Value result(Json::objectValue);
         result["parameters"] = parameters;
@@ -127,7 +124,7 @@ namespace
             result["fw"] = rpcRequest->Device->GetWbFwVersion();
         }
         if (rpcRequest->DeviceFromConfig) {
-            rpcRequest->ParametersCache.Add(id, result);
+            rpcRequest->ParametersCache->Add(id, result);
         }
 
         rpcRequest->OnResult(result);
@@ -139,7 +136,7 @@ TRPCDeviceLoadConfigRequest::TRPCDeviceLoadConfigRequest(const TDeviceProtocolPa
                                                          PDeviceTemplate deviceTemplate,
                                                          bool deviceFromConfig,
                                                          const std::string& configFileName,
-                                                         TRPCDeviceParametersCache& parametersCache)
+                                                         PDeviceParametersCache parametersCache)
     : TRPCDeviceRequest(protocolParams, device, deviceTemplate, deviceFromConfig),
       ConfigFileName(configFileName),
       ParametersCache(parametersCache)
@@ -151,7 +148,7 @@ PRPCDeviceLoadConfigRequest ParseRPCDeviceLoadConfigRequest(const Json::Value& r
                                                             PDeviceTemplate deviceTemplate,
                                                             bool deviceFromConfig,
                                                             const std::string& configFileName,
-                                                            TRPCDeviceParametersCache& parametersCache,
+                                                            PDeviceParametersCache parametersCache,
                                                             WBMQTT::TMqttRpcServer::TResultCallback onResult,
                                                             WBMQTT::TMqttRpcServer::TErrorCallback onError)
 {
@@ -177,6 +174,10 @@ ISerialClientTask::TRunResult TRPCDeviceLoadConfigSerialClientTask::Run(
     TSerialClientDeviceAccessHandler& lastAccessedDevice,
     const std::list<PSerialDevice>& polledDevices)
 {
+    if (IsCancelled()) {
+        AnswerRequestCancelled(Request->OnError);
+        return ISerialClientTask::TRunResult::OK;
+    }
     if (std::chrono::steady_clock::now() > ExpireTime) {
         if (Request->OnError) {
             Request->OnError(WBMQTT::E_RPC_REQUEST_TIMEOUT, "RPC request timeout");
@@ -193,6 +194,10 @@ ISerialClientTask::TRunResult TRPCDeviceLoadConfigSerialClientTask::Run(
             ExecRPCRequest(port, Request);
         } else {
             ExecRPCRequest(port, Request);
+        }
+    } catch (const TRPCException& error) {
+        if (Request->OnError) {
+            Request->OnError(WBMQTT::E_RPC_SERVER_ERROR, error.what());
         }
     } catch (const std::exception& error) {
         if (Request->OnError) {

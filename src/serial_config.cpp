@@ -181,6 +181,21 @@ namespace
         return typeMap.GetDefaultType();
     }
 
+    const TRegisterType& GetWriteRegisterType(const Json::Value& itemData,
+                                              const TRegisterTypeMap& typeMap,
+                                              const TRegisterType& readType)
+    {
+        if (HasNoEmptyProperty(itemData, "write_reg_type")) {
+            std::string type = itemData["write_reg_type"].asString();
+            try {
+                return typeMap.Find(type);
+            } catch (...) {
+                throw TConfigParserException("invalid write register type: " + type);
+            }
+        }
+        return readType;
+    }
+
     std::optional<std::chrono::milliseconds> GetReadRateLimit(const Json::Value& data)
     {
         std::chrono::milliseconds res(-1);
@@ -201,6 +216,18 @@ namespace
         return std::make_optional(res);
     }
 
+    std::chrono::seconds GetMaxPublishInterval(const Json::Value& data, std::chrono::seconds defaultValue)
+    {
+        auto res = defaultValue;
+        Get(data, "max_publish_interval", res);
+        if (res > MaxPublishIntervalDisabled && res < MaxPublishIntervalLowLimit) {
+            LOG(Warn) << "\"max_publish_interval\" is set to " << MaxPublishIntervalLowLimit.count() << " instead of "
+                      << res.count();
+            res = MaxPublishIntervalLowLimit;
+        }
+        return std::max(res, MaxPublishIntervalDisabled);
+    }
+
     struct TLoadingContext
     {
         // Full path to loaded item composed from device and channels names
@@ -213,6 +240,8 @@ namespace
         size_t stride = 0;
         TTitleTranslations translated_name_prefixes;
         const Json::Value* translations = nullptr;
+
+        std::chrono::seconds max_publish_interval = MaxPublishIntervalDisabled;
 
         TLoadingContext(const IDeviceFactory& f, const IRegisterAddress& base_address)
             : factory(f),
@@ -363,8 +392,12 @@ namespace
                                      mqtt_channel_name,
                                      registers));
 
-        for (const auto& it: Translate(channel_data["name"].asString(), idIsDefined, context)) {
-            channel->SetTitle(it.second, it.first);
+        if (channel_data.isMember("title")) {
+            channel->SetTitle(channel_data["title"].asString(), "en");
+        } else {
+            for (const auto& it: Translate(channel_data["name"].asString(), idIsDefined, context)) {
+                channel->SetTitle(it.second, it.first);
+            }
         }
 
         if (channel_data.isMember("enum")) {
@@ -411,6 +444,7 @@ namespace
         }
 
         Get(channel_data, "units", channel->Units);
+        channel->MaxPublishInterval = GetMaxPublishInterval(channel_data, context.max_publish_interval);
 
         if (IsSerialNumberChannel(channel_data) && registers.size()) {
             deviceWithChannels.Device->SetSnRegister(registers[0]->GetConfig());
@@ -444,6 +478,7 @@ namespace
 
         TLoadingContext newContext(context.factory, *baseAddress);
         newContext.translations = context.translations;
+        newContext.max_publish_interval = GetMaxPublishInterval(channel_data, context.max_publish_interval);
         auto name = channel_data["name"].asString();
         newContext.name_prefix = name;
         if (!context.name_prefix.empty()) {
@@ -562,56 +597,41 @@ namespace
         port_config->AddDevice(deviceFactory.CreateDevice(device_data, params, templates));
     }
 
-#ifndef __EMSCRIPTEN__
-    PFeaturePort OpenSerialPort(const Json::Value& port_data, PRPCConfig rpcConfig)
+    TFeaturePortSettings ParseFeaturePortSettings(const Json::Value& port_data)
     {
-        TSerialPortSettings settings(port_data["path"].asString());
+        TFeaturePortSettings res;
+        res.FastModbusDisabled = port_data["disable_fast_modbus"].asBool();
+        auto port_type = port_data.get("port_type", "serial").asString();
+        if (port_type == "serial") {
+            TSerialPortSettings settings(port_data["path"].asString());
 
-        Get(port_data, "baud_rate", settings.BaudRate);
+            Get(port_data, "baud_rate", settings.BaudRate);
 
-        if (port_data.isMember("parity"))
-            settings.Parity = port_data["parity"].asCString()[0];
+            if (port_data.isMember("parity"))
+                settings.Parity = port_data["parity"].asCString()[0];
 
-        Get(port_data, "data_bits", settings.DataBits);
-        Get(port_data, "stop_bits", settings.StopBits);
-
-        auto port = std::make_shared<TSerialPort>(settings);
-
-        rpcConfig->AddSerialPort(settings);
-
-        return std::make_shared<TFeaturePort>(port, false);
+            Get(port_data, "data_bits", settings.DataBits);
+            Get(port_data, "stop_bits", settings.StopBits);
+            res.Port = settings;
+            return res;
+        }
+        if (port_type == "tcp" || port_type == "modbus tcp") {
+            bool modbusTcp = (port_type == "modbus tcp");
+            res.Port =
+                TFramedTcpPortSettings{TTcpPortSettings(port_data["address"].asString(), port_data["port"].asUInt()),
+                                       modbusTcp};
+            res.ConnectedToMge = modbusTcp && port_data["connected_to_mge"].asBool();
+            return res;
+        }
+        throw TConfigParserException("invalid port_type: '" + port_type + "'");
     }
-
-    PFeaturePort OpenTcpPort(const Json::Value& port_data, PRPCConfig rpcConfig)
-    {
-        TTcpPortSettings settings(port_data["address"].asString(), port_data["port"].asUInt());
-
-        auto port = std::make_shared<TTcpPort>(settings);
-
-        rpcConfig->AddTCPPort(settings);
-
-        return std::make_shared<TFeaturePort>(port, false);
-    }
-
-    PFeaturePort OpenModbusTcpPort(const Json::Value& port_data, PRPCConfig rpcConfig)
-    {
-        TTcpPortSettings settings(port_data["address"].asString(), port_data["port"].asUInt());
-
-        auto port = std::make_shared<TTcpPort>(settings);
-
-        rpcConfig->AddModbusTCPPort(settings);
-
-        return std::make_shared<TFeaturePort>(port, true, port_data["connected_to_mge"].asBool());
-    }
-#endif
 
     void LoadPort(PHandlerConfig handlerConfig,
                   const Json::Value& port_data,
                   const std::string& id_prefix,
                   TTemplateMap& templates,
-                  PRPCConfig rpcConfig,
                   TSerialDeviceFactory& deviceFactory,
-                  TPortFactoryFn portFactory)
+                  TFeaturePortFactoryFn portFactory)
     {
         if (port_data.isMember("enabled") && !port_data["enabled"].asBool())
             return;
@@ -621,12 +641,10 @@ namespace
         Get(port_data, "guard_interval_us", port_config->RequestDelay);
         port_config->ReadRateLimit = GetReadRateLimit(port_data);
 
-        auto port_type = port_data.get("port_type", "serial").asString();
-
         Get(port_data, "connection_timeout_ms", port_config->OpenCloseSettings.MaxFailTime);
         Get(port_data, "connection_max_fail_cycles", port_config->OpenCloseSettings.ConnectionMaxFailCycles);
 
-        port_config->Port = portFactory(port_data, rpcConfig);
+        port_config->Port = portFactory(ParseFeaturePortSettings(port_data));
 
         std::chrono::milliseconds responseTimeout = RESPONSE_TIMEOUT_NOT_SET;
         Get(port_data, "response_timeout_ms", responseTimeout);
@@ -654,23 +672,6 @@ void SetIfExists(Json::Value& dst, const std::string& dstKey, const Json::Value&
         dst[dstKey] = src[srcKey];
     }
 }
-
-#ifndef __EMSCRIPTEN__
-PFeaturePort DefaultPortFactory(const Json::Value& port_data, PRPCConfig rpcConfig)
-{
-    auto port_type = port_data.get("port_type", "serial").asString();
-    if (port_type == "serial") {
-        return OpenSerialPort(port_data, rpcConfig);
-    }
-    if (port_type == "tcp") {
-        return OpenTcpPort(port_data, rpcConfig);
-    }
-    if (port_type == "modbus tcp") {
-        return OpenModbusTcpPort(port_data, rpcConfig);
-    }
-    throw TConfigParserException("invalid port_type: '" + port_type + "'");
-}
-#endif
 
 Json::Value LoadConfigTemplatesSchema(const std::string& templateSchemaFileName, const Json::Value& commonDeviceSchema)
 {
@@ -709,16 +710,57 @@ void CheckDuplicateDeviceIds(const THandlerConfig& handlerConfig)
 }
 
 #ifndef __EMSCRIPTEN__
+namespace
+{
+    PHandlerConfig MakeHandlerConfig(const Json::Value& root,
+                                     TSerialDeviceFactory& deviceFactory,
+                                     TTemplateMap& templates,
+                                     TFeaturePortFactoryFn portFactory)
+    {
+        PHandlerConfig handlerConfig(new THandlerConfig);
+
+        // wb6 - single core - max 100 registers per second
+        // wb7 - 4 cores - max 800 registers per second
+        handlerConfig->LowPriorityRegistersRateLimit = (1 == get_nprocs_conf()) ? 100 : 800;
+        Get(root, "rate_limit", handlerConfig->LowPriorityRegistersRateLimit);
+
+        Get(root, "debug", handlerConfig->Debug);
+
+        auto maxUnchangedInterval = DefaultMaxUnchangedInterval;
+        Get(root, "max_unchanged_interval", maxUnchangedInterval);
+        if (maxUnchangedInterval.count() > 0 && maxUnchangedInterval < MaxUnchangedIntervalLowLimit) {
+            LOG(Warn) << "\"max_unchanged_interval\" is set to " << MaxUnchangedIntervalLowLimit.count()
+                      << " instead of " << maxUnchangedInterval.count();
+            maxUnchangedInterval = MaxUnchangedIntervalLowLimit;
+        }
+        handlerConfig->PublishParameters.Set(maxUnchangedInterval.count());
+
+        const Json::Value& array = root["ports"];
+        for (Json::Value::ArrayIndex index = 0; index < array.size(); ++index) {
+            // old default prefix for compat
+            LoadPort(handlerConfig,
+                     array[index],
+                     "wb-modbus-" + std::to_string(index) + "-",
+                     templates,
+                     deviceFactory,
+                     portFactory);
+        }
+
+        CheckDuplicatePorts(*handlerConfig);
+        CheckDuplicateDeviceIds(*handlerConfig);
+
+        return handlerConfig;
+    }
+}
+
 PHandlerConfig LoadConfig(const std::string& configFileName,
                           TSerialDeviceFactory& deviceFactory,
                           const Json::Value& commonDeviceSchema,
                           TTemplateMap& templates,
-                          PRPCConfig rpcConfig,
                           const Json::Value& portsSchema,
                           TProtocolConfedSchemasMap& protocolSchemas,
-                          TPortFactoryFn portFactory)
+                          TFeaturePortFactoryFn portFactory)
 {
-    PHandlerConfig handlerConfig(new THandlerConfig);
     Json::Value Root(Parse(configFileName));
     FixOldConfigFormat(Root, templates);
 
@@ -728,38 +770,34 @@ PHandlerConfig LoadConfig(const std::string& configFileName,
         throw std::runtime_error("File: " + configFileName + " error: " + e.what());
     }
 
-    // wb6 - single core - max 100 registers per second
-    // wb7 - 4 cores - max 800 registers per second
-    handlerConfig->LowPriorityRegistersRateLimit = (1 == get_nprocs_conf()) ? 100 : 800;
-    Get(Root, "rate_limit", handlerConfig->LowPriorityRegistersRateLimit);
+    return MakeHandlerConfig(Root, deviceFactory, templates, portFactory);
+}
 
-    Get(Root, "debug", handlerConfig->Debug);
+PHandlerConfig LoadConfigJson(const Json::Value& config, const TConfigLoadParams& params, TTemplateMap& templates)
+{
+    Json::Value root(config);
+    FixOldConfigFormat(root, templates);
+    ValidateConfig(root,
+                   params.DeviceFactory,
+                   params.CommonDeviceSchema,
+                   params.PortsSchema,
+                   templates,
+                   params.ProtocolSchemas);
+    return MakeHandlerConfig(root, params.DeviceFactory, templates, params.PortFactory);
+}
 
-    auto maxUnchangedInterval = DefaultMaxUnchangedInterval;
-    Get(Root, "max_unchanged_interval", maxUnchangedInterval);
-    if (maxUnchangedInterval.count() > 0 && maxUnchangedInterval < MaxUnchangedIntervalLowLimit) {
-        LOG(Warn) << "\"max_unchanged_interval\" is set to " << MaxUnchangedIntervalLowLimit.count() << " instead of "
-                  << maxUnchangedInterval.count();
-        maxUnchangedInterval = MaxUnchangedIntervalLowLimit;
-    }
-    handlerConfig->PublishParameters.Set(maxUnchangedInterval.count());
+std::string SerializeConfig(const Json::Value& config)
+{
+    Json::StreamWriterBuilder builder;
+    builder["commentStyle"] = "None";
+    builder["indentation"] = "  ";
+    builder["precision"] = 15;
+    return Json::writeString(builder, config) + "\n";
+}
 
-    const Json::Value& array = Root["ports"];
-    for (Json::Value::ArrayIndex index = 0; index < array.size(); ++index) {
-        // old default prefix for compat
-        LoadPort(handlerConfig,
-                 array[index],
-                 "wb-modbus-" + std::to_string(index) + "-",
-                 templates,
-                 rpcConfig,
-                 deviceFactory,
-                 portFactory);
-    }
-
-    CheckDuplicatePorts(*handlerConfig);
-    CheckDuplicateDeviceIds(*handlerConfig);
-
-    return handlerConfig;
+void WriteConfigFile(const std::string& path, const Json::Value& config)
+{
+    WriteFileAtomically(path, SerializeConfig(config));
 }
 #endif
 
@@ -1006,6 +1044,7 @@ PSerialDeviceWithChannels TSerialDeviceFactory::CreateDevice(const Json::Value& 
     TLoadingContext context(*protocolParams.factory,
                             protocolParams.factory->GetRegisterAddressFactory().GetBaseRegisterAddress());
     context.translations = loadParams.Translations;
+    context.max_publish_interval = GetMaxPublishInterval(*cfg, MaxPublishIntervalDisabled);
     auto regTypes = protocolParams.protocol->GetRegTypes();
     LoadSetupItems(*deviceWithChannels->Device, *cfg, *regTypes, context);
     LoadChannels(*deviceWithChannels, *cfg, params.Defaults.ReadRateLimit, *regTypes, context);
@@ -1108,6 +1147,8 @@ TLoadRegisterConfigResult LoadRegisterConfig(const Json::Value& registerData,
 {
     TLoadRegisterConfigResult res;
     TRegisterType regType = GetRegisterType(registerData, typeMap);
+    TRegisterType writeRegType = GetWriteRegisterType(registerData, typeMap, regType);
+
     res.DefaultControlType = regType.DefaultControlType.empty() ? "text" : regType.DefaultControlType;
 
     if (registerData.isMember("format")) {
@@ -1133,29 +1174,43 @@ TLoadRegisterConfigResult LoadRegisterConfig(const Json::Value& registerData,
         sporadicMode = TRegisterConfig::TSporadicMode::EVENTS_AND_POLLING;
     }
 
-    bool readonly = ReadChannelsReadonlyProperty(registerData,
-                                                 "readonly",
-                                                 regType.ReadOnly,
-                                                 readonlyOverrideErrorMessagePrefix,
-                                                 regType.Name);
-    // For compatibility with old configs
-    readonly = ReadChannelsReadonlyProperty(registerData,
-                                            "channel_readonly",
-                                            readonly,
-                                            readonlyOverrideErrorMessagePrefix,
-                                            regType.Name);
-
     auto registerDesc =
         factory.GetRegisterAddressFactory().LoadRegisterAddress(registerData,
                                                                 deviceBaseAddress,
                                                                 stride,
                                                                 RegisterFormatByteWidth(regType.DefaultFormat));
 
-    if ((regType.DefaultFormat == RegisterFormat::String || regType.DefaultFormat == RegisterFormat::String8) &&
-        registerDesc.DataWidth == 0)
-    {
+    auto isString =
+        (regType.DefaultFormat == RegisterFormat::String || regType.DefaultFormat == RegisterFormat::String8);
+
+    if (isString && registerDesc.DataWidth == 0) {
         throw TConfigParserException(readonlyOverrideErrorMessagePrefix +
                                      ": String size is not set for register string format");
+    }
+
+    // Registers with a separate type for writing are always writable
+    auto readonly = false;
+    if (writeRegType.Index != regType.Index) {
+        if (writeRegType.ReadOnly) {
+            throw TConfigParserException(readonlyOverrideErrorMessagePrefix + ": register type \"" + writeRegType.Name +
+                                         "\" can't be used for writing");
+        }
+        if (!isString && registerDesc.DataWidth != 0) {
+            throw TConfigParserException(readonlyOverrideErrorMessagePrefix +
+                                         ": \"write_reg_type\" is not allowed for registers with bit offset/width");
+        }
+    } else {
+        readonly = ReadChannelsReadonlyProperty(registerData,
+                                                "readonly",
+                                                regType.ReadOnly,
+                                                readonlyOverrideErrorMessagePrefix,
+                                                regType.Name);
+        // For compatibility with old configs
+        readonly = ReadChannelsReadonlyProperty(registerData,
+                                                "channel_readonly",
+                                                readonly,
+                                                readonlyOverrideErrorMessagePrefix,
+                                                regType.Name);
     }
 
     res.RegisterConfig = TRegisterConfig::Create(regType.Index,
@@ -1169,6 +1224,11 @@ TLoadRegisterConfigResult LoadRegisterConfig(const Json::Value& registerData,
                                                  regType.Name,
                                                  regType.DefaultWordOrder,
                                                  regType.DefaultByteOrder);
+
+    if (writeRegType.Index != regType.Index) {
+        res.RegisterConfig->WriteType = writeRegType.Index;
+        res.RegisterConfig->WriteTypeName = writeRegType.Name;
+    }
 
     if (registerData.isMember("error_value")) {
         res.RegisterConfig->ErrorValue = TRegisterValue{ToUint64(registerData["error_value"], "error_value")};

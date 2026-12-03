@@ -6,6 +6,7 @@
 #include "config_schema_generator.h"
 #include "fake_serial_device.h"
 #include "file_utils.h"
+#include "modbus_common.h"
 #include "serial_config.h"
 #include "serial_device.h"
 #include "test_utils.h"
@@ -14,11 +15,22 @@ using namespace std;
 using namespace WBMQTT;
 using namespace WBMQTT::Testing;
 
+namespace
+{
+    PDeviceChannelConfig FindChannel(const TSerialDeviceWithChannels& device, const std::string& mqttId)
+    {
+        auto it = std::find_if(device.Channels.begin(), device.Channels.end(), [&](const auto& channel) {
+            return channel->MqttId == mqttId;
+        });
+        return (it == device.Channels.end()) ? nullptr : *it;
+    }
+
+}
+
 class TConfigParserTest: public TLoggedFixture
 {
 protected:
     TSerialDeviceFactory DeviceFactory;
-    PRPCConfig RPCConfig = std::make_shared<TRPCConfig>();
 
     void SetUp()
     {
@@ -98,6 +110,9 @@ protected:
                         }
                         Emit() << "Precision: " << device_channel->Precision;
                         Emit() << "ReadOnly: " << device_channel->ReadOnly;
+                        if (device_channel->MaxPublishInterval >= MaxPublishIntervalLowLimit) {
+                            Emit() << "MaxPublishInterval: " << device_channel->MaxPublishInterval.count();
+                        }
                         if (!device_channel->Registers.empty()) {
                             Emit() << "Registers:";
                         }
@@ -160,18 +175,7 @@ protected:
 
     PHandlerConfig GetConfig(const std::string& filePath)
     {
-        auto commonDeviceSchema(GetCommonDeviceSchema());
-        auto portsSchema(WBMQTT::JSON::Parse(TLoggedFixture::GetDataFilePath("../wb-mqtt-serial-ports.schema.json")));
-        TProtocolConfedSchemasMap protocolSchemas(TLoggedFixture::GetDataFilePath("../protocols"), commonDeviceSchema);
-        TTemplateMap templateMap(GetTemplatesSchema());
-        templateMap.AddTemplatesDir(GetDataFilePath("device-templates/"));
-        return LoadConfig(GetDataFilePath(filePath),
-                          DeviceFactory,
-                          commonDeviceSchema,
-                          templateMap,
-                          RPCConfig,
-                          portsSchema,
-                          protocolSchemas);
+        return LoadTestConfig(filePath, DeviceFactory);
     }
 };
 
@@ -183,6 +187,11 @@ TEST_F(TConfigParserTest, Parse)
 TEST_F(TConfigParserTest, ParseRateLimit)
 {
     PrintConfig(GetConfig("configs/parse_test_rate_limit.json"));
+}
+
+TEST_F(TConfigParserTest, ParseMaxPublishInterval)
+{
+    PrintConfig(GetConfig("configs/parse_test_max_publish_interval.json"));
 }
 
 TEST_F(TConfigParserTest, SameSetupItems)
@@ -203,6 +212,13 @@ TEST_F(TConfigParserTest, SetupCondition)
     PrintConfig(GetConfig("configs/parse_test_setup_condition.json"));
 }
 
+TEST_F(TConfigParserTest, ParametersFwVariants)
+{
+    // Check loading device template with parameter fw variants:
+    // values from the newest variants pass validation, a single setup item is created per parameter
+    PrintConfig(GetConfig("configs/parse_test_fw_variants.json"));
+}
+
 TEST_F(TConfigParserTest, UnsuccessfulParse)
 {
     auto commonDeviceSchema(GetCommonDeviceSchema());
@@ -216,13 +232,8 @@ TEST_F(TConfigParserTest, UnsuccessfulParse)
         [&](const std::string& fname) {
             Emit() << "Parsing config " << fname;
             try {
-                PHandlerConfig config = LoadConfig(fname,
-                                                   DeviceFactory,
-                                                   commonDeviceSchema,
-                                                   templateMap,
-                                                   RPCConfig,
-                                                   portsSchema,
-                                                   protocolSchemas);
+                PHandlerConfig config =
+                    LoadConfig(fname, DeviceFactory, commonDeviceSchema, templateMap, portsSchema, protocolSchemas);
             } catch (const std::exception& e) {
                 Emit() << e.what();
             }
@@ -236,7 +247,7 @@ TEST_F(TConfigParserTest, MergeDeviceConfigWithTemplate)
     TTemplateMap templateMap(GetTemplatesSchema());
     templateMap.AddTemplatesDir(GetDataFilePath("parser_test/templates/"));
 
-    for (auto i = 1; i <= 13; ++i) {
+    for (auto i = 1; i <= 14; ++i) {
         auto deviceConfig(JSON::Parse(GetDataFilePath("parser_test/merge_template_ok" + to_string(i) + ".json")));
         std::string deviceType = deviceConfig.get("device_type", "").asString();
         auto mergedConfig(MergeDeviceConfigWithTemplate(deviceConfig,
@@ -266,6 +277,36 @@ TEST_F(TConfigParserTest, ParseModbusDevideWithWriteAddress)
     EXPECT_FALSE(regs.empty());
     EXPECT_EQ(GetUint32RegisterAddress(regs[0]->GetConfig()->GetAddress()), 110);
     EXPECT_EQ(GetUint32RegisterAddress(regs[0]->GetConfig()->GetWriteAddress()), 115);
+}
+
+TEST_F(TConfigParserTest, ParseModbusDevideWithWriteRegisterType)
+{
+    auto portConfigs = GetConfig("configs/parse_test_modbus_write_address.json")->PortConfigs;
+    EXPECT_FALSE(portConfigs.empty());
+    auto devices = portConfigs[0]->Devices;
+    EXPECT_FALSE(devices.empty());
+    auto deviceChannels = devices[0]->Channels;
+    // the channel with bit address and write_reg_type is ignored
+    EXPECT_EQ(deviceChannels.size(), 3);
+
+    auto config = deviceChannels[1]->Registers[0]->GetConfig();
+    EXPECT_EQ(GetUint32RegisterAddress(config->GetAddress()), 120);
+    EXPECT_EQ(GetUint32RegisterAddress(config->GetWriteAddress()), 125);
+    EXPECT_EQ(config->Type, Modbus::REG_INPUT);
+    EXPECT_EQ(config->WriteType, Modbus::REG_HOLDING);
+    EXPECT_EQ(config->TypeName, "input");
+    EXPECT_EQ(config->WriteTypeName, "holding");
+    EXPECT_EQ(config->AccessType, TRegisterConfig::EAccessType::READ_WRITE);
+
+    auto stringConfig = deviceChannels[2]->Registers[0]->GetConfig();
+    EXPECT_EQ(stringConfig->Type, Modbus::REG_HOLDING);
+    EXPECT_EQ(stringConfig->WriteType, Modbus::REG_HOLDING_MULTI);
+    EXPECT_EQ(stringConfig->WriteTypeName, "holding_multi");
+}
+
+TEST_F(TConfigParserTest, ParseReadOnlyWriteRegisterType)
+{
+    EXPECT_THROW(GetConfig("configs/parse_test_invalid_write_reg_type.json"), std::runtime_error);
 }
 
 TEST_F(TConfigParserTest, ParseReadonlyParameters)
@@ -398,6 +439,35 @@ TEST_F(TConfigParserTest, ContinuePollingOnIllegalModbusException)
     EXPECT_TRUE(devices[0]->Device->DeviceConfig()->ContinuePollingOnIllegalModbusException);
 }
 
+TEST_F(TConfigParserTest, DisableFastModbus)
+{
+    auto portConfigs = GetConfig("configs/parse_test_disable_fast_modbus.json")->PortConfigs;
+    ASSERT_EQ(portConfigs.size(), 5);
+
+    EXPECT_FALSE(portConfigs[0]->Port->SupportsFastModbus());
+    ASSERT_EQ(portConfigs[0]->Devices.size(), 2);
+    EXPECT_TRUE(portConfigs[0]->Devices[0]->Device->DeviceConfig()->DisableFastModbus);
+    EXPECT_TRUE(portConfigs[0]->Devices[1]->Device->DeviceConfig()->DisableFastModbus);
+
+    EXPECT_TRUE(portConfigs[1]->Port->SupportsFastModbus());
+    ASSERT_EQ(portConfigs[1]->Devices.size(), 2);
+    EXPECT_FALSE(portConfigs[1]->Devices[0]->Device->DeviceConfig()->DisableFastModbus);
+    EXPECT_FALSE(portConfigs[1]->Devices[1]->Device->DeviceConfig()->DisableFastModbus);
+
+    // Modbus TCP with connected_to_mge
+    EXPECT_FALSE(portConfigs[2]->Port->SupportsFastModbus());
+    EXPECT_TRUE(portConfigs[3]->Port->SupportsFastModbus());
+
+    // Serial over TCP
+    EXPECT_FALSE(portConfigs[4]->Port->SupportsFastModbus());
+}
+
+TEST_F(TConfigParserTest, DisableFastModbusInvalidValue)
+{
+    EXPECT_THROW(GetConfig("configs/parse_test_disable_fast_modbus_invalid_port.json"), std::runtime_error);
+    EXPECT_THROW(GetConfig("configs/parse_test_disable_fast_modbus_invalid_device.json"), std::runtime_error);
+}
+
 TEST_F(TConfigParserTest, BigIntegers)
 {
     auto portConfigs = GetConfig("configs/config-big-integers.json")->PortConfigs;
@@ -418,6 +488,70 @@ TEST_F(TConfigParserTest, BigIntegers)
             case 1:
                 EXPECT_EQ(item->RawValue.Get<uint64_t>(), 257080185625143217);
                 break;
+        }
+    }
+}
+
+TEST_F(TConfigParserTest, ChannelTitle)
+{
+    auto portConfigs = GetConfig("configs/parse_test_channel_title.json")->PortConfigs;
+    ASSERT_EQ(portConfigs.size(), 1);
+    const auto& devices = portConfigs[0]->Devices;
+    ASSERT_EQ(devices.size(), 1);
+
+    // Title replaces the name from the template with all its translations
+    const auto& templateDevice = *devices[0];
+    auto channel = FindChannel(templateDevice, "Temperature");
+    ASSERT_NE(channel, nullptr);
+    EXPECT_EQ(channel->GetTitles(), (TTitleTranslations{{"en", "Room temperature"}}));
+    EXPECT_EQ(channel->GetName(), "Room temperature");
+    EXPECT_EQ(channel->Order, 1);
+
+    // Title is applied to hidden channels too
+    channel = FindChannel(templateDevice, "Voltage");
+    ASSERT_NE(channel, nullptr);
+    EXPECT_TRUE(channel->Hidden);
+    EXPECT_EQ(channel->GetTitles(), (TTitleTranslations{{"en", "Hidden voltage"}}));
+
+    // Channel without title keeps the name and translations from the template,
+    // "title" of the channel in the template is ignored
+    channel = FindChannel(templateDevice, "Humidity");
+    ASSERT_NE(channel, nullptr);
+    EXPECT_EQ(channel->GetTitles(), (TTitleTranslations{{"en", "Relative humidity"}, {"ru", "Влажность"}}));
+    EXPECT_EQ(channel->Order, 2);
+}
+
+TEST_F(TConfigParserTest, ChannelTitleSchemaValidation)
+{
+    // Empty and non-string titles are rejected
+    const std::vector<std::string> invalidConfigs = {"template-channel-empty", "template-channel-not-string"};
+    for (const auto& name: invalidConfigs) {
+        try {
+            GetConfig("configs/channel_title_invalid/" + name + ".json");
+            ADD_FAILURE() << name << " must not pass validation";
+        } catch (const std::exception& e) {
+            EXPECT_NE(std::string(e.what()).find("[title]"), std::string::npos) << name << ": " << e.what();
+        }
+    }
+}
+
+TEST_F(TConfigParserTest, AllowedValues)
+{
+    auto portConfigs = GetConfig("configs/allowed_values/valid.json")->PortConfigs;
+    ASSERT_EQ(portConfigs.size(), 1);
+    EXPECT_EQ(portConfigs[0]->Devices.size(), 3);
+}
+
+TEST_F(TConfigParserTest, AllowedValuesSchemaValidation)
+{
+    // Values within min and max but outside allowed_values are rejected too
+    const std::vector<std::string> invalidConfigs = {"invalid-fraction", "invalid-above-max"};
+    for (const auto& name: invalidConfigs) {
+        try {
+            GetConfig("configs/allowed_values/" + name + ".json");
+            ADD_FAILURE() << name << " must not pass validation";
+        } catch (const std::exception& e) {
+            EXPECT_NE(std::string(e.what()).find("[close_time]"), std::string::npos) << name << ": " << e.what();
         }
     }
 }

@@ -7,58 +7,67 @@
 
 #define LOG(logger) ::logger.Log() << "[RPC] "
 
-void TRPCDeviceParametersCache::RegisterCallbacks(PHandlerConfig handlerConfig)
+namespace
 {
-    for (const auto& portConfig: handlerConfig->PortConfigs) {
-        for (const auto& device: portConfig->Devices) {
-            std::string id = GetId(*portConfig->Port, device->Device->DeviceConfig()->SlaveId);
-            device->Device->AddOnConnectionStateChangedCallback([this, id](PSerialDevice device) {
-                if (device->GetConnectionState() == TDeviceConnectionState::DISCONNECTED) {
-                    Remove(id);
-                }
-            });
+    bool IsSupportedByFw(const Json::Value& item, const std::string& fwVersion)
+    {
+        if (fwVersion.empty()) {
+            return true;
         }
+        std::string fw = item["fw"].asString();
+        return fw.empty() || util::CompareVersionStrings(fw, fwVersion) <= 0;
     }
-}
 
-std::string TRPCDeviceParametersCache::GetId(const TPort& port, const std::string& slaveId) const
-{
-    return port.GetDescription(false) + ":" + slaveId;
-}
+    TRPCRegister CreateRPCRegister(const TDeviceProtocolParams& protocolParams,
+                                   PSerialDevice device,
+                                   const std::string& id,
+                                   const Json::Value& item,
+                                   bool checkUnsupported)
+    {
+        auto config = LoadRegisterConfig(item,
+                                         *protocolParams.protocol->GetRegTypes(),
+                                         std::string(),
+                                         *protocolParams.factory,
+                                         protocolParams.factory->GetRegisterAddressFactory().GetBaseRegisterAddress(),
+                                         0);
+        TRPCRegister reg = {id,
+                            item["condition"].asString(),
+                            std::make_shared<TRegister>(device, config.RegisterConfig),
+                            checkUnsupported};
+        reg.Register->SetAvailable(TRegisterAvailability::AVAILABLE);
 
-void TRPCDeviceParametersCache::Add(const std::string& id, const Json::Value& value)
-{
-    std::unique_lock lock(Mutex);
-    DeviceParameters[id] = value;
-}
-
-void TRPCDeviceParametersCache::Remove(const std::string& id)
-{
-    std::unique_lock lock(Mutex);
-    DeviceParameters.erase(id);
-}
-
-bool TRPCDeviceParametersCache::Contains(const std::string& id) const
-{
-    std::unique_lock lock(Mutex);
-    return DeviceParameters.find(id) != DeviceParameters.end();
-}
-
-const Json::Value& TRPCDeviceParametersCache::Get(const std::string& id, const Json::Value& defaultValue) const
-{
-    std::unique_lock lock(Mutex);
-    auto it = DeviceParameters.find(id);
-    return it != DeviceParameters.end() ? it->second : defaultValue;
-};
+        // this code checks enums and ranges only for 16-bit register unsupported value 0xFFFE
+        // it must be modified to check larger registers like 24, 32 or 64-bits
+        if (reg.CheckUnsupported) {
+            int unsupportedValue =
+                config.RegisterConfig->Format == S16 ? static_cast<int16_t>(0xFFFE) : static_cast<uint16_t>(0xFFFE);
+            if (item.isMember("enum")) {
+                for (const auto& value: item["enum"]) {
+                    try {
+                        if (std::stoi(value.asString(), 0, 0) == unsupportedValue) {
+                            reg.CheckUnsupported = false;
+                            break;
+                        }
+                    } catch (const std::logic_error&) {
+                    }
+                }
+            } else {
+                if (item["min"].asInt() <= unsupportedValue && item["max"].asInt() >= unsupportedValue) {
+                    reg.CheckUnsupported = false;
+                }
+            }
+        }
+        return reg;
+    }
+} // namespace
 
 #ifndef __EMSCRIPTEN__
 TRPCDeviceHelper::TRPCDeviceHelper(const Json::Value& request,
                                    const TSerialDeviceFactory& deviceFactory,
                                    PTemplateMap templates,
-                                   TSerialClientTaskRunner& serialClientTaskRunner)
+                                   PSerialDevice deviceFromConfig)
 {
-    auto params = serialClientTaskRunner.GetSerialClientParams(request);
-    if (params.Device == nullptr) {
+    if (deviceFromConfig == nullptr) {
         DeviceTemplate = templates->GetTemplate(request["device_type"].asString());
         auto protocolName = DeviceTemplate->GetProtocol();
         if (protocolName == "modbus" && request["modbus_mode"].asString() == "TCP") {
@@ -72,7 +81,7 @@ TRPCDeviceHelper::TRPCDeviceHelper(const Json::Value& request,
         Device = ProtocolParams.factory->CreateDevice(DeviceTemplate->GetTemplate(), config, ProtocolParams.protocol);
         Device->SetWbDevice(isWbDevice);
     } else {
-        Device = params.Device;
+        Device = deviceFromConfig;
         DeviceTemplate = templates->GetTemplate(Device->DeviceConfig()->DeviceType);
         ProtocolParams = deviceFactory.GetProtocolParams(Device->Protocol()->GetName());
         DeviceFromConfig = true;
@@ -126,7 +135,6 @@ TRPCDeviceHandler::TRPCDeviceHandler(const std::string& configFileName,
                                      const TSerialDeviceFactory& deviceFactory,
                                      PTemplateMap templates,
                                      TSerialClientTaskRunner& serialClientTaskRunner,
-                                     TRPCDeviceParametersCache& parametersCache,
                                      WBMQTT::PMqttRpcServer rpcServer)
     : ConfigFileName(configFileName),
       DeviceFactory(deviceFactory),
@@ -136,8 +144,7 @@ TRPCDeviceHandler::TRPCDeviceHandler(const std::string& configFileName,
       RequestDeviceProbeSchema(LoadRPCRequestSchema(requestDeviceProbeSchemaFilePath, "device/Probe")),
       RequestDeviceSetPollSchema(LoadRPCRequestSchema(requestDeviceSetPollSchemaFilePath, "device/SetPoll")),
       Templates(templates),
-      SerialClientTaskRunner(serialClientTaskRunner),
-      ParametersCache(parametersCache)
+      SerialClientTaskRunner(serialClientTaskRunner)
 {
     rpcServer->RegisterAsyncMethod("device",
                                    "LoadConfig",
@@ -177,17 +184,25 @@ void TRPCDeviceHandler::LoadConfig(const Json::Value& request,
 {
     ValidateRPCRequest(request, RequestDeviceLoadConfigSchema);
     try {
-        auto helper = TRPCDeviceHelper(request, DeviceFactory, Templates, SerialClientTaskRunner);
-        auto rpcRequest = ParseRPCDeviceLoadConfigRequest(request,
-                                                          helper.ProtocolParams,
-                                                          helper.Device,
-                                                          helper.DeviceTemplate,
-                                                          helper.DeviceFromConfig,
-                                                          ConfigFileName,
-                                                          ParametersCache,
-                                                          onResult,
-                                                          onError);
-        SerialClientTaskRunner.RunTask(request, std::make_shared<TRPCDeviceLoadConfigSerialClientTask>(rpcRequest));
+        SerialClientTaskRunner.RunTask(request, [&](PSerialDevice deviceFromConfig, PDeviceParametersCache cache) {
+            auto helper = TRPCDeviceHelper(request, DeviceFactory, Templates, deviceFromConfig);
+            // Without "hw" the model is not checked, the settings may be read from another device
+            if (helper.DeviceTemplate->GetHardware().empty()) {
+                throw TRPCException("Device \"" + helper.DeviceTemplate->Type +
+                                        "\" without \"hw\" in the template is not supported by this RPC",
+                                    TRPCResultCode::RPC_WRONG_PARAM_VALUE);
+            }
+            auto rpcRequest = ParseRPCDeviceLoadConfigRequest(request,
+                                                              helper.ProtocolParams,
+                                                              helper.Device,
+                                                              helper.DeviceTemplate,
+                                                              helper.DeviceFromConfig,
+                                                              ConfigFileName,
+                                                              cache,
+                                                              onResult,
+                                                              onError);
+            return std::make_shared<TRPCDeviceLoadConfigSerialClientTask>(rpcRequest);
+        });
     } catch (const TRPCException& e) {
         ProcessException(e, onError);
     }
@@ -199,15 +214,17 @@ void TRPCDeviceHandler::Load(const Json::Value& request,
 {
     ValidateRPCRequest(request, RequestDeviceLoadSchema);
     try {
-        auto helper = TRPCDeviceHelper(request, DeviceFactory, Templates, SerialClientTaskRunner);
-        auto rpcRequest = ParseRPCDeviceLoadRequest(request,
-                                                    helper.ProtocolParams,
-                                                    helper.Device,
-                                                    helper.DeviceTemplate,
-                                                    helper.DeviceFromConfig,
-                                                    onResult,
-                                                    onError);
-        SerialClientTaskRunner.RunTask(request, std::make_shared<TRPCDeviceLoadSerialClientTask>(rpcRequest));
+        SerialClientTaskRunner.RunTask(request, [&](PSerialDevice deviceFromConfig, PDeviceParametersCache) {
+            auto helper = TRPCDeviceHelper(request, DeviceFactory, Templates, deviceFromConfig);
+            auto rpcRequest = ParseRPCDeviceLoadRequest(request,
+                                                        helper.ProtocolParams,
+                                                        helper.Device,
+                                                        helper.DeviceTemplate,
+                                                        helper.DeviceFromConfig,
+                                                        onResult,
+                                                        onError);
+            return std::make_shared<TRPCDeviceLoadSerialClientTask>(rpcRequest);
+        });
     } catch (const TRPCException& e) {
         ProcessException(e, onError);
     }
@@ -219,15 +236,17 @@ void TRPCDeviceHandler::Set(const Json::Value& request,
 {
     ValidateRPCRequest(request, RequestDeviceSetSchema);
     try {
-        auto helper = TRPCDeviceHelper(request, DeviceFactory, Templates, SerialClientTaskRunner);
-        auto rpcRequest = ParseRPCDeviceSetRequest(request,
-                                                   helper.ProtocolParams,
-                                                   helper.Device,
-                                                   helper.DeviceTemplate,
-                                                   helper.DeviceFromConfig,
-                                                   onResult,
-                                                   onError);
-        SerialClientTaskRunner.RunTask(request, std::make_shared<TRPCDeviceSetSerialClientTask>(rpcRequest));
+        SerialClientTaskRunner.RunTask(request, [&](PSerialDevice deviceFromConfig, PDeviceParametersCache) {
+            auto helper = TRPCDeviceHelper(request, DeviceFactory, Templates, deviceFromConfig);
+            auto rpcRequest = ParseRPCDeviceSetRequest(request,
+                                                       helper.ProtocolParams,
+                                                       helper.Device,
+                                                       helper.DeviceTemplate,
+                                                       helper.DeviceFromConfig,
+                                                       onResult,
+                                                       onError);
+            return std::make_shared<TRPCDeviceSetSerialClientTask>(rpcRequest);
+        });
     } catch (const TRPCException& e) {
         ProcessException(e, onError);
     }
@@ -239,8 +258,9 @@ void TRPCDeviceHandler::Probe(const Json::Value& request,
 {
     ValidateRPCRequest(request, RequestDeviceProbeSchema);
     try {
-        SerialClientTaskRunner.RunTask(request,
-                                       std::make_shared<TRPCDeviceProbeSerialClientTask>(request, onResult, onError));
+        SerialClientTaskRunner.RunTask(request, [&](PSerialDevice, PDeviceParametersCache) {
+            return std::make_shared<TRPCDeviceProbeSerialClientTask>(request, onResult, onError);
+        });
     } catch (const TRPCException& e) {
         ProcessException(e, onError);
     }
@@ -249,20 +269,7 @@ void TRPCDeviceHandler::Probe(const Json::Value& request,
 Json::Value TRPCDeviceHandler::SetPoll(const Json::Value& request)
 {
     ValidateRPCRequest(request, RequestDeviceSetPollSchema);
-    auto params = SerialClientTaskRunner.GetSerialClientParams(request);
-    if (!params.SerialClient || !params.Device) {
-        throw TRPCException("Port or device not found", TRPCResultCode::RPC_WRONG_PARAM_VALUE);
-    }
-    try {
-        if (!request["poll"].asBool()) {
-            params.SerialClient->SuspendPoll(params.Device, std::chrono::steady_clock::now());
-        } else {
-            params.SerialClient->ResumePoll(params.Device);
-        }
-    } catch (const std::runtime_error& e) {
-        LOG(Warn) << e.what();
-        throw TRPCException(e.what(), TRPCResultCode::RPC_WRONG_PARAM_VALUE);
-    }
+    SerialClientTaskRunner.SetPoll(request, request["poll"].asBool());
     return Json::Value(Json::objectValue);
 }
 #endif
@@ -283,71 +290,76 @@ void PrepareSession(TPort& port, PSerialDevice device, int maxRetries)
     }
 }
 
-TRPCRegisterList CreateRegisterList(const TDeviceProtocolParams& protocolParams,
-                                    const PSerialDevice& device,
-                                    const Json::Value& templateItems,
-                                    const Json::Value& knownItems,
-                                    const std::string& fwVersion,
-                                    bool checkUnsupported,
-                                    bool filterReadOnly)
+void EndSession(TPort& port, PSerialDevice device)
 {
+    try {
+        device->EndSession(port);
+    } catch (const TSerialDeviceException& e) {
+        LOG(Warn) << port.GetDescription() << " " << device->ToString() << " unable to end session: " << e.what();
+    }
+}
+
+TRPCRegisterList CreateChannelsRegisterList(const TDeviceProtocolParams& protocolParams,
+                                            PSerialDevice device,
+                                            const Json::Value& channels)
+{
+    // nullptr checks are needed for tests
+    auto fwVersion = device ? device->GetWbFwVersion() : std::string();
+    auto checkUnsupported = device && device->IsWbDevice();
+
     TRPCRegisterList registerList;
-    for (auto it = templateItems.begin(); it != templateItems.end(); ++it) {
-        const auto& item = *it;
-        auto id = templateItems.isObject() ? it.key().asString() : item["id"].asString();
-        if (item["address"].isNull() || !knownItems[id].isNull()) {
+    for (const auto& item: channels) {
+        if (item["address"].isNull() || !IsSupportedByFw(item, fwVersion)) {
             continue;
         }
-        if (filterReadOnly && item["readonly"].asBool()) {
-            continue;
-        }
-        if (!fwVersion.empty()) {
-            std::string fw = item["fw"].asString();
-            if (!fw.empty() && util::CompareVersionStrings(fw, fwVersion) > 0) {
-                continue;
-            }
-        }
-        auto config = LoadRegisterConfig(item,
-                                         *protocolParams.protocol->GetRegTypes(),
-                                         std::string(),
-                                         *protocolParams.factory,
-                                         protocolParams.factory->GetRegisterAddressFactory().GetBaseRegisterAddress(),
-                                         0);
-        TRPCRegister reg = {id,
-                            item["condition"].asString(),
-                            std::make_shared<TRegister>(device, config.RegisterConfig),
-                            checkUnsupported};
-        reg.Register->SetAvailable(TRegisterAvailability::AVAILABLE);
-
-        // this code checks enums and ranges only for 16-bit register unsupported value 0xFFFE
-        // it must be modified to check larger registers like 24, 32 or 64-bits
-        if (reg.CheckUnsupported) {
-            int unsupportedValue =
-                config.RegisterConfig->Format == S16 ? static_cast<int16_t>(0xFFFE) : static_cast<uint16_t>(0xFFFE);
-            if (item.isMember("enum")) {
-                for (const auto& value: item["enum"]) {
-                    try {
-                        if (std::stoi(value.asString(), 0, 0) == unsupportedValue) {
-                            reg.CheckUnsupported = false;
-                            break;
-                        }
-                    } catch (const std::logic_error&) {
-                    }
-                }
-            } else {
-                if (item["min"].asInt() <= unsupportedValue && item["max"].asInt() >= unsupportedValue) {
-                    reg.CheckUnsupported = false;
-                }
-            }
-        }
-
-        registerList.push_back(reg);
+        registerList.push_back(
+            CreateRPCRegister(protocolParams, device, item["id"].asString(), item, checkUnsupported));
     }
     return registerList;
 }
 
-void ReadRegisterList(TPort& port, PSerialDevice device, TRPCRegisterList& registerList, int maxRetries)
+TRPCRegisterList CreateParametersRegisterList(const TDeviceProtocolParams& protocolParams,
+                                              PSerialDevice device,
+                                              const Json::Value& parameters,
+                                              const Json::Value& knownValues,
+                                              const std::set<std::string>& ids)
 {
+    // nullptr checks are needed for tests
+    auto fwVersion = device ? device->GetWbFwVersion() : std::string();
+    auto checkUnsupported = device && device->IsWbDevice();
+
+    // The fw variants of a parameter (declarations with the same id and condition) define the same register,
+    // the first variant supported by the device firmware gives the register of the group.
+    // The enum matters only for the unsupported value marker check and no firmware adds 0xFFFE to an enum
+    std::set<std::pair<std::string, std::string>> createdRegisters;
+    TRPCRegisterList registerList;
+    for (auto it = parameters.begin(); it != parameters.end(); ++it) {
+        const auto& item = *it;
+        auto id = parameters.isObject() ? it.key().asString() : item["id"].asString();
+        if (item["address"].isNull() || !knownValues[id].isNull()) {
+            continue;
+        }
+        if (!ids.empty() && !ids.count(id)) {
+            continue;
+        }
+        if (!IsSupportedByFw(item, fwVersion)) {
+            continue;
+        }
+        if (createdRegisters.emplace(id, item["condition"].asString()).second) {
+            registerList.push_back(CreateRPCRegister(protocolParams, device, id, item, checkUnsupported));
+        }
+    }
+    return registerList;
+}
+
+void ReadRegisterList(TPort& port,
+                      PSerialDevice device,
+                      TRPCRegisterList& registerList,
+                      TRPCRegisterErrors& errors,
+                      int maxRetries,
+                      ERPCReadErrorPolicy errorPolicy)
+{
+    errors.clear();
     if (registerList.size() == 0) {
         return;
     }
@@ -360,41 +372,51 @@ void ReadRegisterList(TPort& port, PSerialDevice device, TRPCRegisterList& regis
     size_t index = 0;
     std::string error;
     while (index < registerList.size() && error.empty()) {
+        auto start = index;
         auto first = registerList[index].Register;
         auto range = device->CreateRegisterRange();
+        std::string ids;
         while (index < registerList.size() &&
                range->Add(port, registerList[index].Register, std::chrono::milliseconds::max()))
         {
+            ids += (ids.empty() ? "" : ", ") + registerList[index].Id;
             ++index;
         }
+        auto description = std::to_string(range->RegisterList().size()) + " registers starting from <" +
+                           first->GetConfig()->ToString() + "> (" + ids + ")";
         for (int i = 0; i <= maxRetries; ++i) {
             try {
                 device->ReadRegisterRange(port, range, true);
                 break;
             } catch (const TSerialDevicePermanentRegisterException& e) {
                 LOG(Warn) << port.GetDescription() << " " << device->ToString() << ": "
-                          << "Failed to read " << std::to_string(range->RegisterList().size())
-                          << " registers starting from <" << first->GetConfig()->ToString() + ">: " + e.what();
+                          << "Failed to read " << description << ": " << e.what();
                 auto modbusDevice = dynamic_cast<TModbusDevice*>(device.get());
-                if (modbusDevice != nullptr && !modbusDevice->GetContinuousReadEnabled()) {
+                if (modbusDevice != nullptr &&
+                    modbusDevice->GetContinuousReadStatus() == TContinuousReadStatus::DISABLED)
+                {
                     for (const auto& reg: range->RegisterList()) {
                         reg->SetSupported(false);
                     }
                 }
                 break;
             } catch (const TSerialDeviceException& e) {
-                if (i == maxRetries) {
-                    error = "Failed to read " + std::to_string(range->RegisterList().size()) +
-                            " registers starting from <" + first->GetConfig()->ToString() + ">: " + e.what();
+                if (i < maxRetries) {
+                    continue;
                 }
+                for (auto j = start; j < index; ++j) {
+                    errors[registerList[j].Id] = e.what();
+                }
+                if (dynamic_cast<const TResponseTimeoutException*>(&e) == nullptr &&
+                    errorPolicy == ERPCReadErrorPolicy::CONTINUE)
+                {
+                    LOG(Warn) << port.GetDescription() << " " << device->ToString() << ": "
+                              << "Failed to read " << description << ": " << e.what();
+                    continue;
+                }
+                error = "Failed to read " + description + ": " + e.what();
             }
         }
-    }
-
-    try {
-        device->EndSession(port);
-    } catch (const TSerialDeviceException& e) {
-        LOG(Warn) << port.GetDescription() << " " << device->ToString() << " unable to end session: " << e.what();
     }
 
     if (!error.empty()) {
@@ -406,6 +428,9 @@ void ReadRegisterList(TPort& port, PSerialDevice device, TRPCRegisterList& regis
 Json::Value RawValueToJSON(const TRegisterConfig& reg, TRegisterValue val)
 {
     auto str = ConvertFromRawValue(reg, val);
+    if (reg.IsString()) {
+        return str;
+    }
     try {
         if (str.find('.') == std::string::npos) {
             if (str.at(0) == '-') {
@@ -421,5 +446,20 @@ Json::Value RawValueToJSON(const TRegisterConfig& reg, TRegisterValue val)
         return std::stod(str.c_str(), 0);
     } catch (const std::invalid_argument&) {
         return str;
+    }
+}
+
+bool RegisterGotValue(const TRPCRegister& item)
+{
+    return item.Register->IsSupported() && !item.Register->GetErrorState().test(TRegister::TError::ReadError) &&
+           item.Register->GetValue().GetType() != TRegisterValue::ValueType::Undefined;
+}
+
+void MergeRegisterListValues(const TRPCRegisterList& registerList, Json::Value& values)
+{
+    for (const auto& item: registerList) {
+        if (RegisterGotValue(item)) {
+            values[item.Id] = RawValueToJSON(*item.Register->GetConfig(), item.Register->GetValue());
+        }
     }
 }

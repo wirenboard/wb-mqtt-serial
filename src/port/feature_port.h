@@ -1,12 +1,19 @@
 #pragma once
 
+#include <functional>
+
+#include "port_settings.h"
 #include "serial_port.h"
 #include "tcp_port.h"
 
 class TFeaturePort: public TPort
 {
 public:
-    TFeaturePort(PPort basePort, bool modbusTcp, bool connectedToMge = false);
+    TFeaturePort(PPort basePort,
+                 bool modbusTcp,
+                 bool connectedToMge = false,
+                 bool fastModbusDisabled = false,
+                 bool tcp = false);
 
     // TPort interface
 
@@ -35,12 +42,11 @@ public:
     PPort GetBasePort() const;
 
     bool IsModbusTcp() const;
+    bool IsTcp() const;
 
     /**
-     * @brief Returns true if the underlying port supports fast Modbus.
-     *        Correct value can be returned only if the port is open.
-     *        For TCP ports Fast Modbus is supported only with WB-MGE v.3.
-     *        It is detected automatically on port open.
+     * @brief Returns true if Fast Modbus is allowed on the port: it is not disabled in config
+     *        and, for Modbus TCP, the port is connected to WB-MGE v.3.
      */
     bool SupportsFastModbus() const;
 
@@ -48,6 +54,19 @@ private:
     PPort BasePort;
     bool ModbusTcp;
     bool FastModbus;
+    bool Tcp;
 };
 
 using PFeaturePort = std::shared_ptr<TFeaturePort>;
+
+//! What a feature port is made of
+struct TFeaturePortSettings
+{
+    TPortSettings Port;
+    bool ConnectedToMge = false;
+    bool FastModbusDisabled = false;
+};
+
+typedef std::function<PFeaturePort(const TFeaturePortSettings& settings)> TFeaturePortFactoryFn;
+
+PFeaturePort DefaultPortFactory(const TFeaturePortSettings& settings);

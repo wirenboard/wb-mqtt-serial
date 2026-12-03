@@ -1,5 +1,6 @@
 #include "wb_registers.h"
 #include "modbus_common.h"
+#include <regex>
 
 namespace
 {
@@ -12,7 +13,7 @@ namespace
     const auto FW_SIGNATURE_REGISTER_ADDRESS = 290;
     const auto FW_VERSION_REGISTER_ADDRESS = 250;
     const auto SN_REGISTER_ADDRESS = 270;
-    const auto MWAC_UNIXTIME_REGISTER_ADDRESS = 452;
+    const auto LOCAL_TIME_REGISTER_ADDRESS = 452;
 
     const std::unordered_map<std::string, PRegisterConfig> RegConfigs = {
         {WbRegisters::BAUD_RATE_REGISTER_NAME,
@@ -65,10 +66,10 @@ namespace
          TRegisterConfig::Create(Modbus::REG_HOLDING,
                                  TRegisterDesc{std::make_shared<TUint32RegisterAddress>(SN_REGISTER_ADDRESS), 0, 0},
                                  U32)},
-        {WbRegisters::MWAC_UNIXTIME_REGISTER_NAME,
+        {WbRegisters::LOCAL_TIME_REGISTER_NAME,
          TRegisterConfig::Create(
              Modbus::REG_HOLDING,
-             TRegisterDesc{std::make_shared<TUint32RegisterAddress>(MWAC_UNIXTIME_REGISTER_ADDRESS), 0, 0},
+             TRegisterDesc{std::make_shared<TUint32RegisterAddress>(LOCAL_TIME_REGISTER_ADDRESS), 0, 0},
              U64)},
     };
 }
@@ -80,4 +81,12 @@ PRegisterConfig WbRegisters::GetRegisterConfig(const std::string& name)
         return res->second;
     }
     return nullptr;
+}
+
+uint32_t WbRegisters::GetSnFromRegister(const std::string& deviceModel, uint32_t sn)
+{
+    if (std::regex_match(deviceModel, std::regex("\\S*MAP\\d+\\S*"))) {
+        return sn & 0x01FFFFFF;
+    }
+    return sn;
 }

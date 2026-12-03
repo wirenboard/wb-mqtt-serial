@@ -43,8 +43,8 @@ namespace // general utilities
     // returns true if multi write needs to be done
     inline bool IsPacking(const TRegisterConfig& reg)
     {
-        return (reg.Type == Modbus::REG_HOLDING_MULTI) ||
-               ((reg.Type == Modbus::REG_HOLDING) && (GetModbusDataWidthIn16BitWords(reg) > 1));
+        return (reg.WriteType == Modbus::REG_HOLDING_MULTI) ||
+               ((reg.WriteType == Modbus::REG_HOLDING) && (GetModbusDataWidthIn16BitWords(reg) > 1));
     }
 
     inline bool IsPacking(const Modbus::TModbusRegisterRange& range)
@@ -64,15 +64,29 @@ namespace // general utilities
                (type == Modbus::REG_HOLDING_MULTI);
     }
 
-    void RethrowSerialDeviceException(const Modbus::TModbusExceptionError& err)
+    // сonverts modbus error to TSerialDeviceException, must be called only from catch block
+    void RethrowSerialDeviceException(TPort& port)
     {
-        if (err.GetExceptionCode() == Modbus::ILLEGAL_FUNCTION ||
-            err.GetExceptionCode() == Modbus::ILLEGAL_DATA_ADDRESS ||
-            err.GetExceptionCode() == Modbus::ILLEGAL_DATA_VALUE)
-        {
-            throw TSerialDevicePermanentRegisterException(err.what());
+        try {
+            throw;
+        } catch (const Modbus::TModbusExceptionError& err) {
+            if (err.GetExceptionCode() == Modbus::ILLEGAL_FUNCTION ||
+                err.GetExceptionCode() == Modbus::ILLEGAL_DATA_ADDRESS ||
+                err.GetExceptionCode() == Modbus::ILLEGAL_DATA_VALUE)
+            {
+                throw TSerialDevicePermanentRegisterException(err.what());
+            }
+            throw TSerialDeviceTransientErrorException(err.what());
+        } catch (const Modbus::TMalformedResponseError& err) {
+            try {
+                port.SkipNoise();
+            } catch (const std::exception& e) {
+                LOG(Warn) << port.GetDescription() << ": SkipNoise failed: " << e.what();
+            }
+            throw TSerialDeviceTransientErrorException(err.what());
+        } catch (const Modbus::TErrorBase& err) {
+            throw TSerialDeviceTransientErrorException(err.what());
         }
-        throw TSerialDeviceTransientErrorException(err.what());
     }
 
     void CheckWbStringRegister(PRegister reg)
@@ -130,7 +144,7 @@ namespace Modbus // modbus protocol common utilities
         auto continuousReadEnabled = false;
         auto forceFrameTimeout = false;
         if (device != nullptr) {
-            continuousReadEnabled = device->GetContinuousReadEnabled();
+            continuousReadEnabled = (device->GetContinuousReadStatus() != TContinuousReadStatus::DISABLED);
             forceFrameTimeout = device->GetForceFrameTimeout();
         }
 
@@ -302,17 +316,8 @@ namespace Modbus // modbus protocol common utilities
                                           Device()->GetFrameTimeout(port));
             ResponseTime = res.ResponseTime;
             ParseReadResponse(res.Pdu, function, *this, cache);
-        } catch (const Modbus::TModbusExceptionError& err) {
-            RethrowSerialDeviceException(err);
-        } catch (const Modbus::TMalformedResponseError& err) {
-            try {
-                port.SkipNoise();
-            } catch (const std::exception& e) {
-                LOG(Warn) << "SkipNoise failed: " << e.what();
-            }
-            throw TSerialDeviceTransientErrorException(err.what());
-        } catch (const Modbus::TErrorBase& err) {
-            throw TSerialDeviceTransientErrorException(err.what());
+        } catch (const Modbus::TErrorBase&) {
+            RethrowSerialDeviceException(port);
         }
     }
 
@@ -675,17 +680,8 @@ namespace Modbus // modbus protocol common utilities
             port.SleepSinceLastInteraction(requestDelay);
             auto res = traits.Transaction(port, slaveId, pdu, responsePduSize, responseTimeout, frameTimeout);
             Modbus::ExtractResponseData(fn, res.Pdu);
-        } catch (const Modbus::TModbusExceptionError& err) {
-            RethrowSerialDeviceException(err);
-        } catch (const Modbus::TMalformedResponseError& err) {
-            try {
-                port.SkipNoise();
-            } catch (const std::exception& e) {
-                LOG(Warn) << "SkipNoise failed: " << e.what();
-            }
-            throw TSerialDeviceTransientErrorException(err.what());
-        } catch (const Modbus::TErrorBase& err) {
-            throw TSerialDeviceTransientErrorException(err.what());
+        } catch (const Modbus::TErrorBase&) {
+            RethrowSerialDeviceException(port);
         }
     }
 
@@ -703,11 +699,12 @@ namespace Modbus // modbus protocol common utilities
         Modbus::TRegisterCache tmpCache;
 
         LOG(Debug) << port.GetDescription() << " modbus:" << std::to_string(slaveId) << " write "
-                   << GetModbusDataWidthIn16BitWords(reg) << " " << reg.TypeName << "(s) @ " << reg.GetWriteAddress();
+                   << GetModbusDataWidthIn16BitWords(reg) << " " << reg.WriteTypeName << "(s) @ "
+                   << reg.GetWriteAddress();
 
         EFunction fn;
         try {
-            fn = GetFunctionImpl(reg.Type, OperationType::OP_WRITE, reg.TypeName, IsPacking(reg));
+            fn = GetFunctionImpl(reg.WriteType, OperationType::OP_WRITE, reg.WriteTypeName, IsPacking(reg));
         } catch (const TSerialDeviceException& e) {
             throw TSerialDeviceException("failed to write register <" + reg.ToString() + ">: " + e.what());
         }
@@ -725,7 +722,7 @@ namespace Modbus // modbus protocol common utilities
                              requestDelay,
                              responseTimeout,
                              frameTimeout);
-        } else if (reg.Type == REG_COIL) {
+        } else if (reg.WriteType == REG_COIL) {
             const std::vector<uint8_t> on{0xFF, 0x00};
             const std::vector<uint8_t> off{0x00, 0x00};
             WriteTransaction(traits,
@@ -762,14 +759,15 @@ namespace Modbus // modbus protocol common utilities
         }
     }
 
-    void ProcessRangeException(TModbusRegisterRange& range, const char* msg)
+    void ProcessRangeException(TPort& port, TModbusRegisterRange& range, const char* msg)
     {
         for (auto& reg: range.RegisterList()) {
             reg->SetError(TRegister::TError::ReadError);
         }
 
         auto& logger = (range.Device()->GetConnectionState() == TDeviceConnectionState::DISCONNECTED) ? Debug : Warn;
-        LOG(logger) << "failed to read " << range << ": " << msg;
+        LOG(logger) << port.GetDescription() << " " << range.Device()->ToString() << ": failed to read "
+                    << range.GetCount() << " " << range.TypeName() << "(s) @ " << range.GetStart() << ": " << msg;
         range.Device()->SetTransferResult(false);
     }
 
@@ -793,16 +791,17 @@ namespace Modbus // modbus protocol common utilities
                 if (!range.Device()->DeviceConfig()->ContinuePollingOnIllegalModbusException) {
                     for (auto& reg: range.RegisterList()) {
                         reg->SetAvailable(TRegisterAvailability::UNAVAILABLE);
-                        LOG(Warn) << reg->ToString() << " is now marked as unavailable: " << e.what();
+                        LOG(Warn) << port.GetDescription() << " " << reg->ToString()
+                                  << " is now marked as unavailable: " << e.what();
                     }
                 }
             }
-            ProcessRangeException(range, e.what());
+            ProcessRangeException(port, range, e.what());
             if (breakOnError) {
                 throw;
             }
         } catch (const TSerialDeviceException& e) {
-            ProcessRangeException(range, e.what());
+            ProcessRangeException(port, range, e.what());
             if (breakOnError) {
                 throw;
             }
@@ -874,6 +873,7 @@ namespace Modbus // modbus protocol common utilities
         PDeviceSetupItem last = nullptr;
         auto start = GetUint32RegisterAddress(first->RegisterConfig->GetWriteAddress());
         auto count = 0;
+        std::string names;
         while (startIt != endIt) {
             auto item = *startIt;
             if (item->RegisterConfig->IsPartial()) {
@@ -884,7 +884,9 @@ namespace Modbus // modbus protocol common utilities
             if (last) {
                 auto lastAddress = GetUint32RegisterAddress(last->RegisterConfig->GetWriteAddress());
                 auto lastWidth = GetModbusDataWidthIn16BitWords(*last->RegisterConfig);
-                if (item->RegisterConfig->Type != last->RegisterConfig->Type || address != lastAddress + lastWidth) {
+                if (item->RegisterConfig->WriteType != last->RegisterConfig->WriteType ||
+                    address != lastAddress + lastWidth)
+                {
                     break;
                 }
             }
@@ -897,10 +899,13 @@ namespace Modbus // modbus protocol common utilities
             ComposeRawMultipleWriteRequestData(data, *item->RegisterConfig, item->RawValue, cache, tmpCache);
             LOG(Info) << item->ToString();
 
+            names += (names.empty() ? "" : ", ") + item->Name;
             count += width;
             last = item;
             ++startIt;
         }
+        auto description = std::to_string(count) + " registers starting from <" + first->RegisterConfig->ToString() +
+                           "> (" + names + ")";
         try {
             auto function = count > 1 ? FN_WRITE_MULTIPLE_REGISTERS : FN_WRITE_SINGLE_REGISTER;
             WriteTransaction(traits,
@@ -916,12 +921,13 @@ namespace Modbus // modbus protocol common utilities
                 cache.insert_or_assign(item.first, item.second);
             }
         } catch (const TSerialDevicePermanentRegisterException& e) {
-            std::string error = "Failed to write " + std::to_string(count) + " registers starting from <" +
-                                first->RegisterConfig->ToString() + ">: " + e.what();
-            LOG(Warn) << error;
+            std::string error = "Failed to write " + description + ": " + e.what();
+            LOG(Warn) << port.GetDescription() << " modbus:" << std::to_string(slaveId) << ": " << error;
             if (breakOnError) {
                 throw TSerialDeviceException(error);
             }
+        } catch (const TSerialDeviceTransientErrorException& e) {
+            throw TSerialDeviceTransientErrorException("Failed to write " + description + ": " + e.what());
         }
         return startIt;
     }
@@ -955,7 +961,7 @@ namespace Modbus // modbus protocol common utilities
         }
         while (it != setupItems.end()) {
             auto item = *it;
-            if (maxRegs > 1 && item->RegisterConfig->Type == REG_HOLDING && !item->RegisterConfig->IsPartial()) {
+            if (maxRegs > 1 && item->RegisterConfig->WriteType == REG_HOLDING && !item->RegisterConfig->IsPartial()) {
                 it = WriteMultipleSetupRegisters(traits,
                                                  port,
                                                  slaveId,
@@ -982,12 +988,15 @@ namespace Modbus // modbus protocol common utilities
                                   shift);
                     LOG(Info) << item->ToString();
                 } catch (const TSerialDevicePermanentRegisterException& e) {
-                    std::string error =
-                        "Failed to write register <" + item->RegisterConfig->ToString() + ">: " + e.what();
-                    LOG(Warn) << error;
+                    std::string error = "Failed to write parameter \"" + item->Name + "\" <" +
+                                        item->RegisterConfig->ToString() + ">: " + e.what();
+                    LOG(Warn) << port.GetDescription() << " modbus:" << std::to_string(slaveId) << ": " << error;
                     if (breakOnError) {
                         throw TSerialDeviceException(error);
                     }
+                } catch (const TSerialDeviceTransientErrorException& e) {
+                    throw TSerialDeviceTransientErrorException("Failed to write parameter \"" + item->Name + "\" <" +
+                                                               item->RegisterConfig->ToString() + ">: " + e.what());
                 }
                 ++it;
             }
@@ -1000,23 +1009,48 @@ namespace Modbus // modbus protocol common utilities
         }
     }
 
-    bool EnableWbContinuousRead(PSerialDevice device,
-                                IModbusTraits& traits,
-                                TPort& port,
-                                uint8_t slaveId,
-                                TRegisterCache& cache)
+    TContinuousReadStatus ReadWbContinuousReadStatus(PSerialDevice device,
+                                                     IModbusTraits& traits,
+                                                     TPort& port,
+                                                     uint8_t slaveId,
+                                                     const TRegisterConfig& config)
+    {
+        try {
+            auto value = Modbus::ReadRegister(traits,
+                                              port,
+                                              slaveId,
+                                              config,
+                                              device->DeviceConfig()->RequestDelay,
+                                              device->GetResponseTimeout(port),
+                                              device->GetFrameTimeout(port));
+            return static_cast<TContinuousReadStatus>(value.Get<uint16_t>());
+        } catch (const Modbus::TErrorBase&) {
+            RethrowSerialDeviceException(port);
+        }
+        return TContinuousReadStatus::DISABLED;
+    }
+
+    TContinuousReadStatus EnableWbContinuousRead(PSerialDevice device,
+                                                 IModbusTraits& traits,
+                                                 TPort& port,
+                                                 uint8_t slaveId,
+                                                 TRegisterCache& cache)
     {
         auto config = WbRegisters::GetRegisterConfig("continuous_read");
         try {
-            Modbus::WriteRegister(traits,
-                                  port,
-                                  slaveId,
-                                  *config,
-                                  TRegisterValue(1),
-                                  cache,
-                                  device->DeviceConfig()->RequestDelay,
-                                  device->GetResponseTimeout(port),
-                                  device->GetFrameTimeout(port));
+            auto value = ReadWbContinuousReadStatus(device, traits, port, slaveId, *config);
+            if (value != TContinuousReadStatus::ENABLED_TEMPORARY && value != TContinuousReadStatus::ENABLED) {
+                value = TContinuousReadStatus::ENABLED_TEMPORARY;
+                Modbus::WriteRegister(traits,
+                                      port,
+                                      slaveId,
+                                      *config,
+                                      TRegisterValue(static_cast<uint16_t>(value)),
+                                      cache,
+                                      device->DeviceConfig()->RequestDelay,
+                                      device->GetResponseTimeout(port),
+                                      device->GetFrameTimeout(port));
+            }
             LOG(Info) << "Continuous read enabled [slave_id is " << device->DeviceConfig()->SlaveId + "]";
             if (device->DeviceConfig()->MaxRegHole < MAX_HOLE_CONTINUOUS_16_BIT_REGISTERS) {
                 device->DeviceConfig()->MaxRegHole = MAX_HOLE_CONTINUOUS_16_BIT_REGISTERS;
@@ -1024,12 +1058,12 @@ namespace Modbus // modbus protocol common utilities
             if (device->DeviceConfig()->MaxBitHole < MAX_HOLE_CONTINUOUS_1_BIT_REGISTERS) {
                 device->DeviceConfig()->MaxBitHole = MAX_HOLE_CONTINUOUS_1_BIT_REGISTERS;
             }
-            return true;
+            return value;
         } catch (const TSerialDevicePermanentRegisterException& e) {
             // A firmware doesn't support continuous read
-            LOG(Warn) << "Continuous read is not enabled [slave_id is " << device->DeviceConfig()->SlaveId + "]";
+            LOG(Warn) << port.GetDescription() << " " << device->ToString() << ": Continuous read is not enabled";
         }
-        return false;
+        return TContinuousReadStatus::DISABLED;
     }
 
     std::string ReadWbFwVersion(PSerialDevice device, IModbusTraits& traits, TPort& port, uint8_t slaveId)
@@ -1051,34 +1085,97 @@ namespace Modbus // modbus protocol common utilities
         return std::string();
     }
 
+    std::string ReadWbDeviceModel(IModbusTraits& traits,
+                                  TPort& port,
+                                  uint8_t slaveId,
+                                  std::chrono::microseconds requestDelay,
+                                  std::chrono::milliseconds responseTimeout,
+                                  std::chrono::milliseconds frameTimeout)
+    {
+        const int MAX_RETRIES = 2;
+
+        // Extended model register, old firmwares don't have it
+        try {
+            return ReadRegister(traits,
+                                port,
+                                slaveId,
+                                *WbRegisters::GetRegisterConfig(WbRegisters::DEVICE_MODEL_EX_REGISTER_NAME),
+                                requestDelay,
+                                responseTimeout,
+                                frameTimeout,
+                                MAX_RETRIES)
+                .Get<std::string>();
+        } catch (const TModbusExceptionError& err) {
+            if (err.GetExceptionCode() != ILLEGAL_FUNCTION && err.GetExceptionCode() != ILLEGAL_DATA_ADDRESS &&
+                err.GetExceptionCode() != ILLEGAL_DATA_VALUE)
+            {
+                throw;
+            }
+        }
+
+        return ReadRegister(traits,
+                            port,
+                            slaveId,
+                            *WbRegisters::GetRegisterConfig(WbRegisters::DEVICE_MODEL_REGISTER_NAME),
+                            requestDelay,
+                            responseTimeout,
+                            frameTimeout,
+                            MAX_RETRIES)
+            .Get<std::string>();
+    }
+
     TRegisterValue ReadRegister(IModbusTraits& traits,
                                 TPort& port,
                                 uint8_t slaveId,
                                 const TRegisterConfig& reg,
                                 std::chrono::microseconds requestDelay,
                                 std::chrono::milliseconds responseTimeout,
-                                std::chrono::milliseconds frameTimeout)
+                                std::chrono::milliseconds frameTimeout,
+                                int maxRetries)
     {
         size_t modbusRegisterCount = GetModbusDataWidthIn16BitWords(reg);
         auto addr = GetUint32RegisterAddress(reg.GetAddress());
         auto function = GetFunctionImpl(reg.Type, OperationType::OP_READ, reg.TypeName, false);
         auto requestPdu = Modbus::MakePDU(function, addr, modbusRegisterCount, {});
 
-        port.SleepSinceLastInteraction(requestDelay);
-        auto res = traits.Transaction(port,
-                                      slaveId,
-                                      requestPdu,
-                                      Modbus::CalcResponsePDUSize(function, modbusRegisterCount),
-                                      responseTimeout,
-                                      frameTimeout);
+        for (int i = 0;; ++i) {
+            try {
+                port.SleepSinceLastInteraction(requestDelay);
+                auto res = traits.Transaction(port,
+                                              slaveId,
+                                              requestPdu,
+                                              Modbus::CalcResponsePDUSize(function, modbusRegisterCount),
+                                              responseTimeout,
+                                              frameTimeout);
 
-        auto data = Modbus::ExtractResponseData(function, res.Pdu);
-        if (IsSingleBitType(reg.Type)) {
-            return TRegisterValue{data[0]};
+                auto data = Modbus::ExtractResponseData(function, res.Pdu);
+                if (IsSingleBitType(reg.Type)) {
+                    return TRegisterValue{data[0]};
+                }
+
+                Modbus::TRegisterCache cache;
+                return GetRegisterValue(data, reg, cache);
+            } catch (const TModbusExceptionError& err) {
+                if (err.GetExceptionCode() == ILLEGAL_FUNCTION || err.GetExceptionCode() == ILLEGAL_DATA_ADDRESS ||
+                    err.GetExceptionCode() == ILLEGAL_DATA_VALUE || i >= maxRetries)
+                {
+                    throw;
+                }
+            } catch (const TMalformedResponseError&) {
+                if (i >= maxRetries) {
+                    throw;
+                }
+                port.SkipNoise();
+            } catch (const TErrorBase&) {
+                if (i >= maxRetries) {
+                    throw;
+                }
+            } catch (const TResponseTimeoutException&) {
+                if (i >= maxRetries) {
+                    throw;
+                }
+            }
         }
-
-        Modbus::TRegisterCache cache;
-        return GetRegisterValue(data, reg, cache);
     }
 
 } // modbus protocol utilities

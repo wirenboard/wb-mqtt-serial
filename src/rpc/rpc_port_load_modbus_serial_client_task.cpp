@@ -39,12 +39,12 @@ template<> inline Modbus::EFunction WBMQTT::JSON::As<Modbus::EFunction>(const Js
     return static_cast<Modbus::EFunction>(value.asUInt() & 0xFF);
 }
 
-TRPCPortLoadModbusRequest::TRPCPortLoadModbusRequest(TRPCDeviceParametersCache& parametersCache)
+TRPCPortLoadModbusRequest::TRPCPortLoadModbusRequest(PDeviceParametersCache parametersCache)
     : ParametersCache(parametersCache)
 {}
 
 PRPCPortLoadModbusRequest ParseRPCPortLoadModbusRequest(const Json::Value& request,
-                                                        TRPCDeviceParametersCache& parametersCache)
+                                                        PDeviceParametersCache parametersCache)
 {
     PRPCPortLoadModbusRequest RPCRequest = std::make_shared<TRPCPortLoadModbusRequest>(parametersCache);
 
@@ -66,6 +66,25 @@ PRPCPortLoadModbusRequest ParseRPCPortLoadModbusRequest(const Json::Value& reque
     }
 
     return RPCRequest;
+}
+
+PSerialClientTask MakeRPCPortLoadModbusTask(const Json::Value& request,
+                                            PDeviceParametersCache parametersCache,
+                                            PSerialDevice deviceFromConfig,
+                                            WBMQTT::TMqttRpcServer::TResultCallback onResult,
+                                            WBMQTT::TMqttRpcServer::TErrorCallback onError)
+{
+    auto rpcRequest = ParseRPCPortLoadModbusRequest(request, parametersCache);
+    rpcRequest->OnResult = onResult;
+    rpcRequest->OnError = onError;
+    if (deviceFromConfig) {
+        rpcRequest->SlaveId = GetModbusSlaveId(*deviceFromConfig);
+        rpcRequest->Protocol = deviceFromConfig->Protocol()->GetName();
+        if (request.get("ensure", "nothing").asString() == "configured_device") {
+            return std::make_shared<TRPCPortLoadConfiguredDeviceTask>(rpcRequest, deviceFromConfig);
+        }
+    }
+    return std::make_shared<TRPCPortLoadModbusSerialClientTask>(rpcRequest);
 }
 
 void ExecRPCPortLoadModbusRequest(TPort& port, PRPCPortLoadModbusRequest rpcRequest)
@@ -104,8 +123,8 @@ void ExecRPCPortLoadModbusRequest(TPort& port, PRPCPortLoadModbusRequest rpcRequ
             rpcRequest->Function == Modbus::EFunction::FN_WRITE_MULTIPLE_REGISTERS ||
             rpcRequest->Function == Modbus::EFunction::FN_READ_WRITE_MULTIPLE_REGISTERS)
         {
-            std::string id = rpcRequest->ParametersCache.GetId(port, std::to_string(rpcRequest->SlaveId));
-            rpcRequest->ParametersCache.Remove(id);
+            std::string id = rpcRequest->ParametersCache->GetId(port, std::to_string(rpcRequest->SlaveId));
+            rpcRequest->ParametersCache->Remove(id);
         }
     } catch (const Modbus::TModbusExceptionError& error) {
         Json::Value replyJSON;
@@ -130,6 +149,10 @@ ISerialClientTask::TRunResult TRPCPortLoadModbusSerialClientTask::Run(
     TSerialClientDeviceAccessHandler& lastAccessedDevice,
     const std::list<PSerialDevice>& polledDevices)
 {
+    if (IsCancelled()) {
+        AnswerRequestCancelled(Request->OnError);
+        return ISerialClientTask::TRunResult::OK;
+    }
     if (std::chrono::steady_clock::now() > ExpireTime) {
         if (Request->OnError) {
             Request->OnError(WBMQTT::E_RPC_REQUEST_TIMEOUT, "RPC request timeout");
@@ -141,7 +164,9 @@ ISerialClientTask::TRunResult TRPCPortLoadModbusSerialClientTask::Run(
         if (!port->IsOpen()) {
             port->Open();
         }
-        lastAccessedDevice.PrepareToAccess(*port, nullptr);
+        if (!PrepareDevice(*port, lastAccessedDevice)) {
+            return ISerialClientTask::TRunResult::OK;
+        }
         if (Request->SerialPortSettings) {
             TSerialPortSettingsGuard settingsGuard(port, *Request->SerialPortSettings);
             ExecRPCPortLoadModbusRequest(*port, Request);
@@ -154,4 +179,29 @@ ISerialClientTask::TRunResult TRPCPortLoadModbusSerialClientTask::Run(
         }
     }
     return ISerialClientTask::TRunResult::OK;
+}
+
+bool TRPCPortLoadModbusSerialClientTask::PrepareDevice(TFeaturePort& port,
+                                                       TSerialClientDeviceAccessHandler& lastAccessedDevice)
+{
+    lastAccessedDevice.PrepareToAccess(port, nullptr);
+    return true;
+}
+
+TRPCPortLoadConfiguredDeviceTask::TRPCPortLoadConfiguredDeviceTask(PRPCPortLoadModbusRequest request,
+                                                                   PSerialDevice device)
+    : TRPCPortLoadModbusSerialClientTask(request),
+      Device(device)
+{}
+
+bool TRPCPortLoadConfiguredDeviceTask::PrepareDevice(TFeaturePort& port,
+                                                     TSerialClientDeviceAccessHandler& lastAccessedDevice)
+{
+    if (lastAccessedDevice.PrepareToAccess(port, Device)) {
+        return true;
+    }
+    if (Request->OnError) {
+        Request->OnError(WBMQTT::E_RPC_SERVER_ERROR, "Device setup failed");
+    }
+    return false;
 }

@@ -4,7 +4,6 @@
 #include "port/serial_port.h"
 #include "rpc_helpers.h"
 #include "wb_registers.h"
-#include <regex>
 
 #define LOG(logger) ::logger.Log() << "[RPC] "
 
@@ -26,36 +25,12 @@ namespace
     const std::string READ_SERIAL_PARAMS_ERROR_ID = "com.wb.serial_driver.device.read_serial_params_error";
     const std::string READ_SN_ERROR_ID = "com.wb.serial_driver.device.read_sn_error";
 
-    uint32_t GetSnFromRegister(const std::string& deviceModel, uint32_t sn)
-    {
-        if (std::regex_match(deviceModel, std::regex("\\S*MAP\\d+\\S*"))) {
-            return sn & 0x01FFFFFF;
-        }
-        return sn;
-    }
-
-    std::string GetParityChar(uint64_t parity)
-    {
-        const std::unordered_map<uint64_t, std::string> parityMap = {{0, "N"}, {1, "O"}, {2, "E"}};
-        auto it = parityMap.find(parity);
-        return (it != parityMap.end() ? it->second : "U");
-    }
-
     void AppendError(Json::Value& errorsJson, const std::string& id, const std::string& message)
     {
         Json::Value errorJson;
         errorJson["id"] = id;
         errorJson["message"] = message;
         errorsJson.append(errorJson);
-    }
-
-    std::string GetDeviceSignature(RpcPortScan::TRegisterReader& reader)
-    {
-        try {
-            return reader.Read<std::string>(WbRegisters::DEVICE_MODEL_EX_REGISTER_NAME, 3);
-        } catch (const std::exception& e) {
-            return reader.Read<std::string>(WbRegisters::DEVICE_MODEL_REGISTER_NAME, 3);
-        }
     }
 
     Json::Value GetDeviceDetails(RpcPortScan::TRegisterReader& reader,
@@ -68,8 +43,9 @@ namespace
 
         std::string stringSn = std::to_string(snFromRegister);
         try {
-            deviceJson["device_signature"] = GetDeviceSignature(reader);
-            stringSn = std::to_string(GetSnFromRegister(deviceJson["device_signature"].asString(), snFromRegister));
+            deviceJson["device_signature"] = reader.ReadDeviceModel();
+            stringSn = std::to_string(
+                WbRegisters::GetSnFromRegister(deviceJson["device_signature"].asString(), snFromRegister));
         } catch (const std::exception& e) {
             AppendError(errorsJson, READ_DEVICE_SIGNATURE_ERROR_ID, e.what());
         }
@@ -96,7 +72,20 @@ namespace
             serialParamsReadError = e.what();
         }
         try {
-            cfgJson["parity"] = GetParityChar(reader.Read<uint64_t>(WbRegisters::PARITY_REGISTER_NAME, 3));
+            auto parity = reader.Read<uint64_t>(WbRegisters::PARITY_REGISTER_NAME, 3);
+            switch (parity) {
+                case 0:
+                    cfgJson["parity"] = "N";
+                    break;
+                case 1:
+                    cfgJson["parity"] = "O";
+                    break;
+                case 2:
+                    cfgJson["parity"] = "E";
+                    break;
+                default:
+                    serialParamsReadError = "unexpected parity register value " + std::to_string(parity);
+            }
         } catch (const std::exception& e) {
             serialParamsReadError = e.what();
         }
@@ -270,6 +259,10 @@ ISerialClientTask::TRunResult TRPCPortScanSerialClientTask::Run(PFeaturePort por
                                                                 TSerialClientDeviceAccessHandler& lastAccessedDevice,
                                                                 const std::list<PSerialDevice>& polledDevices)
 {
+    if (IsCancelled()) {
+        AnswerRequestCancelled(Request->OnError);
+        return ISerialClientTask::TRunResult::OK;
+    }
     if (std::chrono::steady_clock::now() > ExpireTime) {
         if (Request->OnError) {
             Request->OnError(WBMQTT::E_RPC_REQUEST_TIMEOUT, "RPC request timeout");
@@ -277,7 +270,7 @@ ISerialClientTask::TRunResult TRPCPortScanSerialClientTask::Run(PFeaturePort por
         return ISerialClientTask::TRunResult::OK;
     }
 
-    if (!port->SupportsFastModbus() && port->IsModbusTcp()) {
+    if (!port->SupportsFastModbus()) {
         if (Request->OnResult) {
             Json::Value result;
             result["devices"] = Json::Value(Json::arrayValue);

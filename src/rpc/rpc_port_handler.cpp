@@ -1,4 +1,5 @@
 #include "rpc_port_handler.h"
+#include "json_common.h"
 #include "rpc_helpers.h"
 #include "rpc_port_load_modbus_serial_client_task.h"
 #include "rpc_port_load_raw_serial_client_task.h"
@@ -10,16 +11,14 @@
 TRPCPortHandler::TRPCPortHandler(const std::string& requestPortLoadSchemaFilePath,
                                  const std::string& requestPortSetupSchemaFilePath,
                                  const std::string& requestPortScanSchemaFilePath,
-                                 PRPCConfig rpcConfig,
+                                 TSerialDriverCore& serialDriverCore,
                                  TSerialClientTaskRunner& serialClientTaskRunner,
-                                 TRPCDeviceParametersCache& parametersCache,
                                  WBMQTT::PMqttRpcServer rpcServer)
     : RequestPortLoadSchema(LoadRPCRequestSchema(requestPortLoadSchemaFilePath, "port/Load")),
       RequestPortSetupSchema(LoadRPCRequestSchema(requestPortSetupSchemaFilePath, "port/Setup")),
       RequestPortScanSchema(LoadRPCRequestSchema(requestPortScanSchemaFilePath, "port/Scan")),
-      RPCConfig(rpcConfig),
-      SerialClientTaskRunner(serialClientTaskRunner),
-      ParametersCache(parametersCache)
+      SerialDriverCore(serialDriverCore),
+      SerialClientTaskRunner(serialClientTaskRunner)
 {
     rpcServer->RegisterAsyncMethod("port",
                                    "Load",
@@ -29,6 +28,7 @@ TRPCPortHandler::TRPCPortHandler(const std::string& requestPortLoadSchemaFilePat
                                              std::placeholders::_2,
                                              std::placeholders::_3));
     rpcServer->RegisterMethod("ports", "Load", std::bind(&TRPCPortHandler::LoadPorts, this, std::placeholders::_1));
+    rpcServer->RegisterMethod("ports", "List", std::bind(&TRPCPortHandler::ListPorts, this, std::placeholders::_1));
     rpcServer->RegisterAsyncMethod("port",
                                    "Setup",
                                    std::bind(&TRPCPortHandler::PortSetup,
@@ -51,28 +51,22 @@ void TRPCPortHandler::PortLoad(const Json::Value& request,
 {
     ValidateRPCRequest(request, RequestPortLoadSchema);
     try {
-        TSerialClientParams clientParams = SerialClientTaskRunner.GetSerialClientParams(request);
-        auto protocol = request.get("protocol", "raw").asString();
-        if (clientParams.Device) {
-            protocol = clientParams.Device->Protocol()->GetName();
-        }
-        if ((protocol == "modbus") || (protocol == "modbus-tcp")) {
-            auto rpcRequest = ParseRPCPortLoadModbusRequest(request, ParametersCache);
-            rpcRequest->OnResult = onResult;
-            rpcRequest->OnError = onError;
-            if (clientParams.Device) {
-                rpcRequest->SlaveId = std::stoul(clientParams.Device->DeviceConfig()->SlaveId);
-                rpcRequest->Protocol = protocol;
-            }
-            SerialClientTaskRunner.RunTask(request, std::make_shared<TRPCPortLoadModbusSerialClientTask>(rpcRequest));
-        } else {
-            if (protocol != "raw") {
-                throw TRPCException("The device's protocol is not supported", TRPCResultCode::RPC_WRONG_PARAM_VALUE);
-            }
-            SerialClientTaskRunner.RunTask(
-                request,
-                std::make_shared<TRPCPortLoadRawSerialClientTask>(request, onResult, onError));
-        }
+        SerialClientTaskRunner.RunTask(
+            request,
+            [&](PSerialDevice deviceFromConfig, PDeviceParametersCache cache) -> PSerialClientTask {
+                auto protocol = request.get("protocol", "raw").asString();
+                if (deviceFromConfig) {
+                    protocol = deviceFromConfig->Protocol()->GetName();
+                }
+                if ((protocol == "modbus") || (protocol == "modbus-tcp")) {
+                    return MakeRPCPortLoadModbusTask(request, cache, deviceFromConfig, onResult, onError);
+                }
+                if (protocol != "raw") {
+                    throw TRPCException("The device's protocol is not supported",
+                                        TRPCResultCode::RPC_WRONG_PARAM_VALUE);
+                }
+                return std::make_shared<TRPCPortLoadRawSerialClientTask>(request, onResult, onError);
+            });
     } catch (const TRPCException& e) {
         ProcessException(e, onError);
     }
@@ -84,8 +78,9 @@ void TRPCPortHandler::PortSetup(const Json::Value& request,
 {
     ValidateRPCRequest(request, RequestPortSetupSchema);
     try {
-        SerialClientTaskRunner.RunTask(request,
-                                       std::make_shared<TRPCPortSetupSerialClientTask>(request, onResult, onError));
+        SerialClientTaskRunner.RunTask(request, [&](PSerialDevice, PDeviceParametersCache) {
+            return std::make_shared<TRPCPortSetupSerialClientTask>(request, onResult, onError);
+        });
     } catch (const TRPCException& e) {
         ProcessException(e, onError);
     }
@@ -97,8 +92,9 @@ void TRPCPortHandler::PortScan(const Json::Value& request,
 {
     ValidateRPCRequest(request, RequestPortScanSchema);
     try {
-        SerialClientTaskRunner.RunTask(request,
-                                       std::make_shared<TRPCPortScanSerialClientTask>(request, onResult, onError));
+        SerialClientTaskRunner.RunTask(request, [&](PSerialDevice, PDeviceParametersCache) {
+            return std::make_shared<TRPCPortScanSerialClientTask>(request, onResult, onError);
+        });
     } catch (const TRPCException& e) {
         ProcessException(e, onError);
     }
@@ -106,5 +102,20 @@ void TRPCPortHandler::PortScan(const Json::Value& request,
 
 Json::Value TRPCPortHandler::LoadPorts(const Json::Value& request)
 {
-    return RPCConfig->GetPortConfigs();
+    auto handlerConfig = SerialDriverCore.GetConfig();
+    if (!handlerConfig) {
+        return Json::Value(Json::arrayValue);
+    }
+    return MakePortConfigsResponse(*handlerConfig);
+}
+
+Json::Value TRPCPortHandler::ListPorts(const Json::Value& request)
+{
+    auto handlerConfig = SerialDriverCore.GetConfig();
+    if (!handlerConfig) {
+        Json::Value res;
+        MakeArray("ports", res);
+        return res;
+    }
+    return MakePortsListResponse(*handlerConfig);
 }

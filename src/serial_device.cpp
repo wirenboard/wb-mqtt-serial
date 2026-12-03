@@ -59,8 +59,8 @@ bool TDeviceSetupItemComparePredicate::operator()(const PDeviceSetupItem& a, con
     if (a->Device && a->Device->DeviceConfig()->PreserveSetupOrder) {
         return a->Order < b->Order;
     }
-    if (a->RegisterConfig->Type != b->RegisterConfig->Type) {
-        return a->RegisterConfig->Type < b->RegisterConfig->Type;
+    if (a->RegisterConfig->WriteType != b->RegisterConfig->WriteType) {
+        return a->RegisterConfig->WriteType < b->RegisterConfig->WriteType;
     }
     auto compare = a->RegisterConfig->GetWriteAddress().Compare(b->RegisterConfig->GetWriteAddress());
     if (compare == 0) {
@@ -94,7 +94,8 @@ TSerialDevice::TSerialDevice(PDeviceConfig config, PProtocol protocol)
       RemainingFailCycles(0),
       SupportsHoles(true),
       SporadicOnly(true),
-      WbDevice(false)
+      WbDevice(false),
+      TimeSyncUnsupported(false)
 {}
 
 std::string TSerialDevice::ToString() const
@@ -110,6 +111,10 @@ PRegisterRange TSerialDevice::CreateRegisterRange() const
 void TSerialDevice::Prepare(TPort& port, TDevicePrepareMode prepareMode)
 {
     bool deviceWasDisconnected = (ConnectionState != TDeviceConnectionState::CONNECTED);
+    if (deviceWasDisconnected) {
+        LastTimeSync = std::chrono::system_clock::time_point();
+        TimeSyncUnsupported = false;
+    }
     try {
         PrepareImpl(port);
         if (prepareMode == TDevicePrepareMode::WITH_SETUP_IF_WAS_DISCONNECTED && deviceWasDisconnected) {
@@ -159,6 +164,33 @@ TRegisterValue TSerialDevice::ReadRegisterImpl(TPort& port, const TRegisterConfi
 void TSerialDevice::WriteRegisterImpl(TPort& port, const TRegisterConfig& reg, const TRegisterValue& value)
 {
     throw TSerialDeviceException(ToString() + ": register writing is not supported");
+}
+
+void TSerialDevice::WriteTimeImpl(TPort& port, time_t deviceTime)
+{}
+
+void TSerialDevice::SyncTime(TPort& port, std::chrono::system_clock::time_point now)
+{
+    if (DeviceConfig()->TimeSyncInterval <= TimeSyncDisabled || TimeSyncUnsupported) {
+        return;
+    }
+    if (now - LastTimeSync < DeviceConfig()->TimeSyncInterval) {
+        return;
+    }
+    try {
+        const auto nowTimeT = std::chrono::system_clock::to_time_t(now);
+        std::tm localTm{};
+        localtime_r(&nowTimeT, &localTm);
+        WriteTimeImpl(port, timegm(&localTm));
+        LastTimeSync = now;
+        LOG(Debug) << "Time sync [slave_id is " << DeviceConfig()->SlaveId + "]";
+    } catch (const TSerialDevicePermanentRegisterException& e) {
+        TimeSyncUnsupported = true;
+        LOG(Debug) << "Device doesn't support time sync, no more attempts until reconnect [slave_id is "
+                   << DeviceConfig()->SlaveId + "]" << e.what();
+    } catch (const std::exception& e) {
+        LOG(Debug) << "Time sync failed [slave_id is " << DeviceConfig()->SlaveId + "]" << e.what();
+    }
 }
 
 void TSerialDevice::ReadRegisterRange(TPort& port, PRegisterRange range, bool breakOnError)
@@ -320,6 +352,16 @@ std::chrono::steady_clock::time_point TSerialDevice::GetLastReadTime() const
 void TSerialDevice::SetLastReadTime(std::chrono::steady_clock::time_point readTime)
 {
     LastReadTime = readTime;
+}
+
+std::chrono::steady_clock::time_point TSerialDevice::GetLastWriteTime() const
+{
+    return LastWriteTime;
+}
+
+void TSerialDevice::SetLastWriteTime(std::chrono::steady_clock::time_point writeTime)
+{
+    LastWriteTime = writeTime;
 }
 
 void TSerialDevice::AddOnConnectionStateChangedCallback(TSerialDevice::TDeviceCallback callback)

@@ -7,7 +7,7 @@
 TFwGetFirmwareInfoTask::TFwGetFirmwareInfoTask(uint8_t slaveId,
                                                const std::string& protocol,
                                                const std::string& releaseSuite,
-                                               const TSerialPortConnectionSettings& portSettings,
+                                               const std::optional<TPortSettings>& portSettings,
                                                std::shared_ptr<TFwDownloader> downloader,
                                                WBMQTT::TMqttRpcServer::TResultCallback onResult,
                                                WBMQTT::TMqttRpcServer::TErrorCallback onError)
@@ -24,18 +24,22 @@ ISerialClientTask::TRunResult TFwGetFirmwareInfoTask::Run(PFeaturePort port,
                                                           TSerialClientDeviceAccessHandler& lastAccessedDevice,
                                                           const std::list<PSerialDevice>& polledDevices)
 {
+    if (IsCancelled()) {
+        AnswerRequestCancelled(OnError);
+        return ISerialClientTask::TRunResult::OK;
+    }
     try {
         if (!port->IsOpen()) {
             port->Open();
         }
         lastAccessedDevice.PrepareToAccess(*port, nullptr);
-        TSerialPortSettingsGuard settingsGuard(port, PortSettings);
-        port->SkipNoise();
-
-        auto traits = MakeModbusTraits(Protocol);
-        auto info = ReadFwDeviceInfo(*traits, *port, SlaveId);
-        auto result = BuildFirmwareInfoResponse(info, *Downloader, ReleaseSuite, ENetworkAccess::CacheOnly);
-
+        Json::Value result;
+        if (PortSettings) {
+            TSerialPortSettingsGuard settingsGuard(port, GetRPCPortConnectionSettings(*PortSettings));
+            result = ReadFirmwareInfo(port);
+        } else {
+            result = ReadFirmwareInfo(port);
+        }
         if (OnResult) {
             OnResult(result);
         }
@@ -49,4 +53,16 @@ ISerialClientTask::TRunResult TFwGetFirmwareInfoTask::Run(PFeaturePort port,
         }
     }
     return ISerialClientTask::TRunResult::OK;
+}
+
+Json::Value TFwGetFirmwareInfoTask::ReadFirmwareInfo(PFeaturePort port)
+{
+    port->SkipNoise();
+    auto traits = MakeModbusTraits(Protocol);
+    auto info = ReadFwDeviceInfo(*traits, *port, SlaveId);
+    auto updatable = true;
+    if (RequiresDefaultPortSettings(port->IsTcp(), Protocol, info.CanPreservePortSettings)) {
+        updatable = HasDefaultPortSettings(*traits, *port, SlaveId);
+    }
+    return BuildFirmwareInfoResponse(info, *Downloader, ReleaseSuite, updatable, ENetworkAccess::CacheOnly);
 }

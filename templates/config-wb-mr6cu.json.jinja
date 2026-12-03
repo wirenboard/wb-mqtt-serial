@@ -1,5 +1,13 @@
 {% set OUTPUTS_NUMBER = 6 -%}
 {% set CURTAINS_NUMBER = OUTPUTS_NUMBER // 2 -%}
+{# "Outputs State After Power On" is hidden when every output is given to an actuator -#}
+{% set curtain_free_cond = [] -%}
+{% for curtain_num in range(1, CURTAINS_NUMBER + 1) -%}
+    {% set _ = curtain_free_cond.append("isDefined(curtain" ~ curtain_num ~ "_mode)==0||curtain" ~ curtain_num ~ "_mode==0") -%}
+{% endfor -%}
+{% set TIMER_AUTORESET_FW = "1.28.0" -%}
+{# (fw, min) of the curtain open and close time: 0 (no timeout) is allowed since 1.24.0 -#}
+{% set CURTAIN_TIME_FW_VARIANTS = [("", 1), ("1.24.0", 0)] -%}
 {
     "title": "WB-MR6CU_template_title",
     "device_type": "WB-MR6CU",
@@ -51,13 +59,11 @@
             {
                 "title": "Startup Delay (s)",
                 "id": "gg_startup_delay_params",
-                "description": "startup_delay_description",
                 "group": "g_delays"
             },
             {
                 "title": "Restart Delay (s)",
                 "id": "gg_restart_delay_params",
-                "description": "restart_delay_description",
                 "group": "g_delays"
             },
             {
@@ -118,27 +124,22 @@
             }
         ],
 
-        "setup": [
+        "parameters": [
             {
-                "title": "disable legacy input mode control",
-                "address": 5,
-                "reg_type": "holding",
-                "value": 0
-            }
-        ],
-
-        "parameters": {
-            "outputs_restore_state": {
+                "id": "outputs_restore_state",
                 "title": "Outputs State After Power On",
+                "description": "outputs_state_after_power_on_actuators_description",
                 "address": 6,
                 "reg_type": "holding",
                 "enum": [0, 1],
                 "default": 0,
-                "enum_titles": ["Safe state", "Restore last state"],
+                "enum_titles": ["Switch Output To Safe State", "Restore Last State"],
+                "condition": "{{ curtain_free_cond | join('||') }}",
                 "order": 1,
                 "group": "g_outputs"
             },
-            "safety_timer_s": {
+            {
+                "id": "safety_timer_s",
                 "title": "Safety Poll Timeout (s)",
                 "group": "g_safety",
                 "description": "poll_timeout_description",
@@ -151,7 +152,8 @@
             },
             {% for out_num in range(1, OUTPUTS_NUMBER + 1) -%}
             {% set curtain_num = (out_num + 1) // 2 -%}
-            "out{{out_num}}_safe_state": {
+            {
+                "id": "out{{out_num}}_safe_state",
                 "title": "Output {{out_num}}",
                 "group": "gg_outputs_safe_state",
                 "order": {{out_num}},
@@ -165,7 +167,8 @@
                 ],
                 "condition": "isDefined(curtain{{curtain_num}}_mode)==0||curtain{{curtain_num}}_mode==0"
             },
-            "out{{out_num}}_safety_behaviour": {
+            {
+                "id": "out{{out_num}}_safety_behaviour",
                 "title": "Output {{out_num}}",
                 "group": "gg_safety_behaviour",
                 "order": {{out_num}},
@@ -174,12 +177,13 @@
                 "default": 0,
                 "enum": [0, 1],
                 "enum_titles": [
-                    "Don't change output state",
-                    "Switch output to safety state"
+                    "No Action",
+                    "Switch Output To Safe State"
                 ],
                 "condition": "isDefined(curtain{{curtain_num}}_mode)==0||curtain{{curtain_num}}_mode==0"
             },
-            "out{{out_num}}_startup_delay_params": {
+            {
+                "id": "out{{out_num}}_startup_delay_params",
                 "title": "Output {{out_num}}",
                 "group": "gg_startup_delay_params",
                 "address": {{1728 + out_num - 1}},
@@ -192,7 +196,8 @@
                 "fw": "1.24.0",
                 "condition": "isDefined(curtain{{curtain_num}}_mode)==0||curtain{{curtain_num}}_mode==0"
             },
-            "out{{out_num}}_restart_delay_params": {
+            {
+                "id": "out{{out_num}}_restart_delay_params",
                 "title": "Output {{out_num}}",
                 "group": "gg_restart_delay_params",
                 "address": {{1736 + out_num - 1}},
@@ -205,26 +210,33 @@
                 "fw": "1.24.0",
                 "condition": "(isDefined(curtain{{curtain_num}}_mode)==0||curtain{{curtain_num}}_mode==0)&&(isDefined(out{{out_num}}_timer_mode_selection)==0||out{{out_num}}_timer_mode_selection==0)"
             },
-            "out{{out_num}}_timer_mode_selection": {
+            {% for timer_fw in ["1.25.0", TIMER_AUTORESET_FW] -%}
+            {% set timer_autoreset = timer_fw == TIMER_AUTORESET_FW -%}
+            {
+                "id": "out{{out_num}}_timer_mode_selection",
                 "title": "Function",
                 "group": "gg_timer_{{out_num}}",
                 "order": {{out_num}},
                 "address": {{1760 + out_num - 1}},
                 "reg_type": "holding",
                 "default": 0,
-                "enum": [0, 1, 2, 3, 4, 5],
+                {% if timer_autoreset %}"enum": [0, 1, 2, 3, 6, 4, 7, 5],{% else %}"enum": [0, 1, 2, 3, 4, 5],{% endif %}
                 "enum_titles": [
                     "Not Used",
                     "On Delay",
                     "Off Delay",
-                    "On Pulse",
-                    "Off Pulse",
+                    "On Pulse",{% if timer_autoreset %}
+                    "On Pulse (Reset Command)",{% endif %}
+                    "Off Pulse",{% if timer_autoreset %}
+                    "Off Pulse (Reset Command)",{% endif %}
                     "On/Off Cycle"
                 ],
-                "fw": "1.25.0",
+                "fw": "{{timer_fw}}",
                 "condition": "isDefined(curtain{{curtain_num}}_mode)==0||curtain{{curtain_num}}_mode==0"
             },
-            "out{{out_num}}_on_delay_params": {
+            {% endfor -%}
+            {
+                "id": "out{{out_num}}_on_delay_params",
                 "title": "Timeout (s)",
                 "group": "gg_timer_{{out_num}}",
                 "order": {{out_num + 1}},
@@ -235,10 +247,10 @@
                 "max": 6500,
                 "default": 3,
                 "fw": "1.25.0",
-                "description": "on_delay_description",
                 "condition": "(isDefined(curtain{{curtain_num}}_mode)==0||curtain{{curtain_num}}_mode==0)&&out{{out_num}}_timer_mode_selection==1"
             },
-            "out{{out_num}}_off_delay_params": {
+            {
+                "id": "out{{out_num}}_off_delay_params",
                 "title": "Timeout (s)",
                 "group": "gg_timer_{{out_num}}",
                 "order": {{out_num + 1}},
@@ -249,10 +261,10 @@
                 "max": 6500,
                 "default": 3,
                 "fw": "1.25.0",
-                "description": "off_delay_description",
                 "condition": "(isDefined(curtain{{curtain_num}}_mode)==0||curtain{{curtain_num}}_mode==0)&&out{{out_num}}_timer_mode_selection==2"
             },
-            "out{{out_num}}_on_pulse_params": {
+            {
+                "id": "out{{out_num}}_on_pulse_params",
                 "title": "Time (s)",
                 "group": "gg_timer_{{out_num}}",
                 "order": {{out_num + 1}},
@@ -263,10 +275,10 @@
                 "max": 6500,
                 "default": 3,
                 "fw": "1.25.0",
-                "description": "on_pulse_description",
-                "condition": "(isDefined(curtain{{curtain_num}}_mode)==0||curtain{{curtain_num}}_mode==0)&&out{{out_num}}_timer_mode_selection==3"
+                "condition": "(isDefined(curtain{{curtain_num}}_mode)==0||curtain{{curtain_num}}_mode==0)&&(out{{out_num}}_timer_mode_selection==3||out{{out_num}}_timer_mode_selection==6)"
             },
-            "out{{out_num}}_off_pulse_params": {
+            {
+                "id": "out{{out_num}}_off_pulse_params",
                 "title": "Time (s)",
                 "group": "gg_timer_{{out_num}}",
                 "order": {{out_num + 1}},
@@ -277,10 +289,10 @@
                 "max": 6500,
                 "default": 3,
                 "fw": "1.25.0",
-                "description": "off_pulse_description",
-                "condition": "(isDefined(curtain{{curtain_num}}_mode)==0||curtain{{curtain_num}}_mode==0)&&out{{out_num}}_timer_mode_selection==4"
+                "condition": "(isDefined(curtain{{curtain_num}}_mode)==0||curtain{{curtain_num}}_mode==0)&&(out{{out_num}}_timer_mode_selection==4||out{{out_num}}_timer_mode_selection==7)"
             },
-            "out{{out_num}}_cyclic_on_time_params": {
+            {
+                "id": "out{{out_num}}_cyclic_on_time_params",
                 "title": "On Time (s)",
                 "group": "gg_timer_{{out_num}}",
                 "order": {{out_num + 1}},
@@ -291,10 +303,10 @@
                 "max": 65000,
                 "default": 3,
                 "fw": "1.25.0",
-                "description": "cyclic_on_time_description",
                 "condition": "(isDefined(curtain{{curtain_num}}_mode)==0||curtain{{curtain_num}}_mode==0)&&out{{out_num}}_timer_mode_selection==5"
             },
-            "out{{out_num}}_cyclic_off_time_params": {
+            {
+                "id": "out{{out_num}}_cyclic_off_time_params",
                 "title": "Off Time (s)",
                 "group": "gg_timer_{{out_num}}",
                 "order": {{out_num + 2}},
@@ -305,12 +317,12 @@
                 "max": 65000,
                 "default": 3,
                 "fw": "1.25.0",
-                "description": "cyclic_off_time_description",
                 "condition": "(isDefined(curtain{{curtain_num}}_mode)==0||curtain{{curtain_num}}_mode==0)&&out{{out_num}}_timer_mode_selection==5"
             },
             {% endfor -%}
             {% for curtain_num in range(1, CURTAINS_NUMBER + 1) -%}
-            "curtain{{curtain_num}}_mode": {
+            {
+                "id": "curtain{{curtain_num}}_mode",
                 "title": "Use outputs {{curtain_num * 2 - 1}} and {{curtain_num * 2}} for curtain {{curtain_num}} control",
                 "group": "gg_curtain_{{curtain_num}}",
                 "address": {{ 1280 + curtain_num - 1 }},
@@ -323,33 +335,72 @@
                 ],
                 "order": 1
             },
-            "curtain{{curtain_num}}_open_time": {
+            {% for curtain_time_fw, curtain_time_min in CURTAIN_TIME_FW_VARIANTS -%}
+            {
+                "id": "curtain{{curtain_num}}_open_time",
                 "title": "Open time (s)",
-                "description": "curtain_zero_time_description",
                 "group": "gg_curtain_{{curtain_num}}",
                 "address": {{ 1328 + curtain_num - 1 }},
                 "reg_type": "holding",
+                {% if curtain_time_fw -%}
+                "fw": "{{ curtain_time_fw }}",
+                {% endif -%}
                 "scale": 0.1,
                 "default": 10.0,
-                "min": 0,
+                {% if curtain_time_min == 0 -%}
+                "allowed_values": [
+                    {
+                        "value": 0,
+                        "title": "No timeout"
+                    },
+                    {
+                        "min": 1,
+                        "max": 600,
+                        "title": "Set time"
+                    }
+                ],
+                {% else -%}
+                "min": {{ curtain_time_min }},
                 "max": 600.0,
+                {% endif -%}
                 "order": 2,
                 "condition": "curtain{{curtain_num}}_mode==1"
             },
-            "curtain{{curtain_num}}_close_time": {
+            {% endfor -%}
+            {% for curtain_time_fw, curtain_time_min in CURTAIN_TIME_FW_VARIANTS -%}
+            {
+                "id": "curtain{{curtain_num}}_close_time",
                 "title": "Close time (s)",
-                "description": "curtain_zero_time_description",
                 "group": "gg_curtain_{{curtain_num}}",
                 "address": {{ 1332 + curtain_num - 1 }},
                 "reg_type": "holding",
+                {% if curtain_time_fw -%}
+                "fw": "{{ curtain_time_fw }}",
+                {% endif -%}
                 "scale": 0.1,
                 "default": 10.0,
-                "min": 0,
+                {% if curtain_time_min == 0 -%}
+                "allowed_values": [
+                    {
+                        "value": 0,
+                        "title": "No timeout"
+                    },
+                    {
+                        "min": 1,
+                        "max": 600,
+                        "title": "Set time"
+                    }
+                ],
+                {% else -%}
+                "min": {{ curtain_time_min }},
                 "max": 600.0,
+                {% endif -%}
                 "order": 3,
                 "condition": "curtain{{curtain_num}}_mode==1"
             },
-            "curtain{{curtain_num}}_deadtime": {
+            {% endfor -%}
+            {
+                "id": "curtain{{curtain_num}}_deadtime",
                 "title": "Dead time (ms)",
                 "group": "gg_curtain_{{curtain_num}}",
                 "address": {{ 1336 + curtain_num - 1 }},
@@ -360,22 +411,24 @@
                 "order": 4,
                 "condition": "curtain{{curtain_num}}_mode==1"
             },
-            "curtain{{curtain_num}}_safety_action": {
-                "title": "Action when safety mode is activated",
-                "group": "gg_curtain_{{curtain_num}}",
+            {
+                "id": "curtain{{curtain_num}}_safety_action",
+                "title": "Curtain {{curtain_num}}",
+                "group": "gg_safety_behaviour",
                 "address": {{1288 + curtain_num - 1}},
                 "reg_type": "holding",
                 "default": 0,
                 "enum": [0, 1, 2],
                 "enum_titles": [
-                    "no action",
-                    "open",
-                    "close"
+                    "No Action",
+                    "Open",
+                    "Close"
                 ],
-                "order": 5,
+                "order": {{2 * curtain_num - 1}},
                 "condition": "curtain{{curtain_num}}_mode==1"
             },
-            "curtain{{curtain_num}}_powerup_action": {
+            {
+                "id": "curtain{{curtain_num}}_powerup_action",
                 "title": "Power up action",
                 "group": "gg_curtain_{{curtain_num}}",
                 "address": {{1284 + curtain_num - 1}},
@@ -383,16 +436,17 @@
                 "default": 0,
                 "enum": [0, 1, 2],
                 "enum_titles": [
-                    "no action",
-                    "open",
-                    "close"
+                    "No Action",
+                    "Open",
+                    "Close"
                 ],
-                "order": 6,
+                "order": 5,
                 "condition": "curtain{{curtain_num}}_mode==1"
             },
             {% endfor -%}
-            "baud_rate": {
-                "title": "Baud rate",
+            {
+                "id": "baud_rate",
+                "title": "Baud Rate",
                 "description": "baud_rate_description",
                 "address": 110,
                 "reg_type": "holding",
@@ -407,8 +461,20 @@
                 ],
                 "group": "g_general",
                 "order": 1
+            },
+            {
+                "id": "disable_indication",
+                "title": "Status LED",
+                "address": 130,
+                "reg_type": "holding",
+                "enum": [0, 1],
+                "enum_titles": ["Enabled", "Disabled"],
+                "default": 0,
+                "group": "g_general",
+                "order": 2,
+                "fw": "1.20.0"
             }
-        },
+        ],
 
         "channels": [
             {% for out_num in range(1, OUTPUTS_NUMBER + 1) -%}
@@ -450,7 +516,8 @@
                 "type": "pushbutton",
                 "group": "gg_outputs_channels",
                 "fw": "1.26.0",
-                "enabled": false
+                "enabled": false,
+                "condition": "isDefined(curtain{{curtain_num}}_mode)==0||curtain{{curtain_num}}_mode==0"
             },
             {
                 "name": "On K{{out_num}}",
@@ -459,7 +526,8 @@
                 "type": "pushbutton",
                 "group": "gg_outputs_channels",
                 "fw": "1.26.0",
-                "enabled": false
+                "enabled": false,
+                "condition": "isDefined(curtain{{curtain_num}}_mode)==0||curtain{{curtain_num}}_mode==0"
             },
             {
                 "name": "Toggle K{{out_num}}",
@@ -468,7 +536,8 @@
                 "type": "pushbutton",
                 "group": "gg_outputs_channels",
                 "fw": "1.26.0",
-                "enabled": false
+                "enabled": false,
+                "condition": "isDefined(curtain{{curtain_num}}_mode)==0||curtain{{curtain_num}}_mode==0"
             },
             {
                 "name": "Startup Delay Countdown K{{out_num}}",
@@ -504,7 +573,7 @@
                 "scale": 0.1,
                 "enabled": false,
                 "group": "gg_timer_channels",
-                "condition": "out{{out_num}}_timer_mode_selection==1||out{{out_num}}_timer_mode_selection==2||out{{out_num}}_timer_mode_selection==3||out{{out_num}}_timer_mode_selection==4"
+                "condition": "out{{out_num}}_timer_mode_selection==1||out{{out_num}}_timer_mode_selection==2||out{{out_num}}_timer_mode_selection==3||out{{out_num}}_timer_mode_selection==6||out{{out_num}}_timer_mode_selection==4||out{{out_num}}_timer_mode_selection==7"
             },
             {
                 "name": "Timer K{{out_num}}",
@@ -572,7 +641,8 @@
                 "name": "Supply Voltage",
                 "reg_type": "input",
                 "address": 121,
-                "type": "voltage",
+                "type": "value",
+                "units": "V",
                 "scale": 0.001,
                 "enabled": false,
                 "group": "g_hw_info"
@@ -581,7 +651,8 @@
                 "name": "Uptime",
                 "reg_type": "input",
                 "address": 104,
-                "type": "text",
+                "type": "value",
+                "units": "s",
                 "format": "u32",
                 "enabled": false,
                 "group": "g_hw_info"
@@ -591,7 +662,8 @@
                 "reg_type": "input",
                 "address": 122,
                 "scale": 0.001,
-                "type": "voltage",
+                "type": "value",
+                "units": "V",
                 "enabled": false,
                 "group": "g_hw_info"
             },
@@ -599,7 +671,8 @@
                 "name": "MCU Temperature",
                 "reg_type": "input",
                 "address": 124,
-                "type": "temperature",
+                "type": "value",
+                "units": "deg C",
                 "format": "s16",
                 "scale": 0.1,
                 "enabled": false,
@@ -610,7 +683,19 @@
                 "reg_type": "input",
                 "address": 123,
                 "scale": 0.001,
-                "type": "voltage",
+                "type": "value",
+                "units": "V",
+                "enabled": false,
+                "group": "g_hw_info"
+            },
+            {
+                "name": "Minimum MCU Voltage Since Startup",
+                "reg_type": "input",
+                "address": 119,
+                "scale": 0.001,
+                "type": "value",
+                "units": "V",
+                "fw": "1.21.2",
                 "enabled": false,
                 "group": "g_hw_info"
             }
@@ -618,16 +703,16 @@
         "translations": {
             "en": {
                 "WB-MR6CU_template_title": "WB-MR6CU v.2, WB-MRPS6 (6-channel relay)",
+                "outputs_state_after_power_on_actuators_description": "The setting does not apply to the outputs used for actuator control: their power-on action is set in the actuator settings.",
                 "baud_rate_description": "Make sure that communication with device is established before changing this parameter. Select required baud rate, save configuration and then change port baud rate to the same value.",
-                "Uptime": "Uptime (s)",
                 "Serial": "Serial Number",
                 "FW Version": "Firmware Version",
                 "Minimum Voltage Since Startup": "Min Supply Voltage Since Startup",
+                "Minimum MCU Voltage Since Startup": "Min MCU Voltage Since Startup",
 
                 "poll_timeout_description": "Time in seconds without modbus polling before activation safety mode. Actions in safety mode are configured using appropriate parameters",
 
-                "curtains_control_description": "For setup buttons actions select \"Operate according to button mapping-matrix\" mode and configure actions for buttons",
-                "curtain_zero_time_description": "Starting from v1.24.0 you can choose 0 or 1-600 seconds. Zero means the output is on without timeout (until manually turned off), any values > 0 and < 1 will be ignored.",
+                "curtains_control_description": "For setup buttons actions select \"Operate According To Button Mapping-Matrix\" mode and configure actions for buttons.",
 
                 {% for out_num in range(1, OUTPUTS_NUMBER + 1) -%}
                 "K{{out_num}}": "Command K{{out_num}}",
@@ -645,16 +730,7 @@
                 {% endfor -%}
 
                 "Startup Delay (s)": "Startup Delay When Power On (s)",
-                "Restart Delay (s)": "Restart Delay After Output Turn Off (s)",
-                "startup_delay_description": "0...999 s",
-                "restart_delay_description": "0...999 s",
-
-                "on_delay_description": "0.1...6500",
-                "off_delay_description": "0.1...6500",
-                "on_pulse_description": "0.1...6500",
-                "off_pulse_description": "0.1...6500",
-                "cyclic_on_time_description": "1...65000",
-                "cyclic_off_time_description": "1...65000"
+                "Restart Delay (s)": "Restart Delay After Output Turn Off (s)"
             },
             "ru": {
                 "WB-MR6CU_template_title": "WB-MR6CU v.2, WB-MRPS6 (6-канальный модуль реле)",
@@ -683,38 +759,36 @@
                 "On": "Включен",
 
                 "Safety Behaviour": "Действие в безопасном режиме",
-                "Don't change output state": "Ничего не делать",
-                "Switch output to safety state": "Перевести выход в безопасное состояние",
+                "No Action": "Ничего не делать",
+                "Open": "Открыть",
+                "Close": "Закрыть",
+                "Switch Output To Safe State": "Перевести выход в безопасное состояние",
+                "Restore Last State": "Восстановить последнее состояние",
 
                 "Output Safe State": "Безопасное состояние выходов",
                 "Safety Poll Timeout (s)": "Таймаут потери связи (с)",
                 "poll_timeout_description": "Время отсутствия опроса в секундах, после которого будет активирован безопасный режим. Действия в безопасном режиме настраиваются отдельно",
-                "Outputs State After Power On": "Состояния выходов при подаче питания",
-                "Safe state": "Перевести выход в безопасное состояние",
-                "Restore last state": "Восстановить последнее состояние",
-                "Safety Timer (s)": "Таймаут безопасного режима (с)",
-
-                "open": "открыть",
-                "close": "закрыть",
+                "Outputs State After Power On": "Состояние выходов при подаче питания",
 
                 "Curtains Control": "Управление приводом",
                 "Open time (s)": "Время открытия (с)",
                 "Close time (s)": "Время закрытия (с)",
+                "No timeout": "Без таймаута",
+                "Set time": "Заданное время",
                 "Dead time (ms)": "Пауза при смене направления (мс)",
-                "Action when safety mode is activated": "Действие при переходе в безопасный режим",
                 "Power up action": "Действие при подаче питания",
 
                 "Startup Delay (s)": "Задержка включения при подаче питания (с)",
                 "Restart Delay (s)": "Задержка повторного включения выхода после его отключения (с)",
-                "startup_delay_description": "0...999 с",
-                "restart_delay_description": "0...999 с",
 
                 "Function": "Функция",
                 "Not Used": "Не используется",
                 "On Delay": "Задержка включения",
                 "Off Delay": "Задержка отключения",
                 "On Pulse": "Включить на время",
+                "On Pulse (Reset Command)": "Включить на время (со сбросом команды)",
                 "Off Pulse": "Отключить на время",
+                "Off Pulse (Reset Command)": "Отключить на время (со сбросом команды)",
                 "On/Off Cycle": "Цикл On/Off",
                 "On Time (s)": "Включено (с)",
                 "Off Time (s)": "Отключено (с)",
@@ -724,23 +798,27 @@
                 {% for curtain_num in range(1, CURTAINS_NUMBER + 1) -%}
                 "Curtain {{curtain_num}}": "Привод {{curtain_num}}",
                 "Curtain {{curtain_num}} Open": "Открыть привод {{curtain_num}}",
-                "Curtain {{curtain_num}} Close": "Закрыть привод {{curtain_num}}",                
+                "Curtain {{curtain_num}} Close": "Закрыть привод {{curtain_num}}",
                 "Use outputs {{curtain_num * 2 - 1}} and {{curtain_num * 2}} for curtain {{curtain_num}} control": "Использовать выходы {{curtain_num * 2 - 1}} и {{curtain_num * 2}} для управления приводом {{curtain_num}}",
                 "No, use outputs {{curtain_num * 2 - 1}} and {{curtain_num * 2}} as regular outputs": "Нет, использовать выходы {{curtain_num * 2 - 1}} и {{curtain_num * 2}} как обычные выходы",
                 "Use output {{curtain_num * 2 - 1}} for open, output {{curtain_num * 2}} for close": "Да, использовать выход {{curtain_num * 2 - 1}} для открытия, выход {{curtain_num * 2}} для закрытия",
                 {% endfor -%}
 
                 "curtains_control_description": "Для настройки действий на нажатия выберите режим \"Управлять по mapping-матрице для кнопок\" на вкладке требуемого входа.",
-                "curtain_zero_time_description": "Начиная с прошивки 1.24.0 можно выбрать 0 или 1-600 секунд. Ноль означает, что выход будет включен без таймаута (до выключения его вручную), а любые значения > 0 и < 1 будут проигнорированы.",
 
-                "Baud rate": "Скорость обмена",
+                "Baud Rate": "Скорость обмена",
+                "Status LED": "Индикатор состояния",
+                "Enabled": "Активен",
+                "Disabled": "Отключен",
+                "outputs_state_after_power_on_actuators_description": "Настройка не действует на выходы, используемые для управления приводом: для них действие при подаче питания задаётся в настройках привода.",
                 "baud_rate_description": "Перед изменением параметра убедитесь, что связь с устройством установлена. Выберите нужную скорость обмена, сохраните конфигурацию, а затем укажите в настройках порта эту же скорость.",
                 "Serial": "Серийный номер",
                 "HW Batch Number": "Номер партии",
                 "FW Version": "Версия прошивки",
                 "Supply Voltage": "Напряжение питания",
-                "Uptime": "Время работы с момента включения (с)",
+                "Uptime": "Время работы с момента включения",
                 "Minimum Voltage Since Startup": "Мин. напряжение питания с момента включения",
+                "Minimum MCU Voltage Since Startup": "Мин. напряжение питания МК с момента включения",
                 "MCU Temperature": "Температура МК",
                 "MCU Voltage": "Напряжение питания МК"
             }

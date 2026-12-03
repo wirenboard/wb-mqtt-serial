@@ -2,6 +2,7 @@
 #include "fake_serial_port.h"
 #include "log.h"
 #include "modbus_expectations_base.h"
+#include "rpc/rpc_port_load_modbus_serial_client_task.h"
 #include "serial_driver.h"
 
 using namespace std::chrono_literals;
@@ -13,6 +14,16 @@ namespace
 
     const auto DISCONNECTED_POLL_DELAY_STEP = 500ms;
     const auto DISCONNECTED_POLL_DELAY_LIMIT = 10s;
+
+    // 2028-02-29 23:59:59 UTC, fake system time of time synchronization tests
+    const time_t FAKE_SYSTEM_TIME = 1835481599;
+
+    // Modbus exception code that is not treated as unsupported register
+    const uint8_t SLAVE_DEVICE_FAILURE = 0x04;
+
+    // Devices are set to local time, not to UTC. POSIX form of UTC+3 is used to avoid dependency on tzdata
+    const char* FAKE_TIMEZONE = "MSK-3";
+    const time_t FAKE_LOCAL_TIME = FAKE_SYSTEM_TIME + duration_cast<seconds>(3h).count();
 
     class TTimeMock
     {
@@ -39,6 +50,7 @@ namespace
     {
         std::deque<microseconds> FrameReadTimes;
         TTimeMock& TimeMock;
+        bool FailNextWriteFlag = false;
 
     public:
         TFakeSerialPortWithTime(WBMQTT::Testing::TLoggedFixture& fixture, TTimeMock& timeMock)
@@ -47,6 +59,28 @@ namespace
         {}
 
         using TFakeSerialPort::Expect;
+        using TFakeSerialPort::WriteBytes;
+
+        void ExpectNoResponse(const std::vector<int>& request, const char* func, microseconds frameReadTime)
+        {
+            TFakeSerialPort::ExpectNoResponse(request, func);
+            FrameReadTimes.push_back(frameReadTime);
+        }
+
+        void FailNextWrite()
+        {
+            FailNextWriteFlag = true;
+        }
+
+        void WriteBytes(const uint8_t* buf, int count) override
+        {
+            if (FailNextWriteFlag) {
+                FailNextWriteFlag = false;
+                GetFixture().Emit() << "write error EIO";
+                throw TSerialDeviceErrnoException("write error ", EIO);
+            }
+            TFakeSerialPort::WriteBytes(buf, count);
+        }
 
         void Expect(const std::vector<int>& request,
                     const std::vector<int>& response,
@@ -76,6 +110,35 @@ namespace
             TimeMock.AddTime(us);
         }
     };
+
+    //! Takes time without port exchange
+    class TFakeSerialClientTask: public ISerialClientTask
+    {
+        WBMQTT::Testing::TLoggedFixture& Fixture;
+        TTimeMock& TimeMock;
+        std::string Name;
+        microseconds Duration;
+
+    public:
+        TFakeSerialClientTask(WBMQTT::Testing::TLoggedFixture& fixture,
+                              TTimeMock& timeMock,
+                              const std::string& name,
+                              microseconds duration)
+            : Fixture(fixture),
+              TimeMock(timeMock),
+              Name(name),
+              Duration(duration)
+        {}
+
+        ISerialClientTask::TRunResult Run(PFeaturePort port,
+                                          TSerialClientDeviceAccessHandler& lastAccessedDevice,
+                                          const std::list<PSerialDevice>& polledDevices) override
+        {
+            Fixture.Emit() << ceil<microseconds>(TimeMock.GetTime().time_since_epoch()).count() << ": " << Name;
+            TimeMock.AddTime(Duration);
+            return ISerialClientTask::TRunResult::OK;
+        }
+    };
 }
 
 class TPollTest: public TLoggedFixture, public TModbusExpectationsBase
@@ -84,7 +147,10 @@ public:
     void SetUp() override
     {
         TLoggedFixture::SetUp();
+        setenv("TZ", FAKE_TIMEZONE, 1);
+        tzset();
         TimeMock.Reset();
+        SystemTime = system_clock::from_time_t(FAKE_SYSTEM_TIME);
         Port = std::make_shared<TFakeSerialPortWithTime>(*this, TimeMock);
         FeaturePort = std::make_shared<TFeaturePort>(Port, false);
         TModbusDevice::Register(DeviceFactory);
@@ -94,23 +160,15 @@ public:
     void TearDown() override
     {
         FeaturePort->Close();
+        unsetenv("TZ");
+        tzset();
         TLoggedFixture::TearDown();
     }
 
     void Cycle(TSerialClientRegisterAndEventsReader& serialClient, TSerialClientDeviceAccessHandler& lastAccessedDevice)
     {
         Emit() << ceil<microseconds>(TimeMock.GetTime().time_since_epoch()).count() << ": Cycle";
-        serialClient.OpenPortCycle(
-            *FeaturePort,
-            [this](PRegister reg) {
-                std::string errorMsg;
-                if (reg->GetErrorState().any()) {
-                    errorMsg = " with errors: " + reg->GetErrorState().to_string();
-                }
-                Emit() << ceil<microseconds>(TimeMock.GetTime().time_since_epoch()).count() << ": " << reg->ToString()
-                       << errorMsg;
-            },
-            lastAccessedDevice);
+        serialClient.OpenPortCycle(*FeaturePort, [this](PRegister reg) { EmitRegister(reg); }, lastAccessedDevice);
         auto deadline = serialClient.GetDeadline(TimeMock.GetTime());
         if (deadline > TimeMock.GetTime()) {
             TimeMock.AddTime(ceil<microseconds>(deadline - TimeMock.GetTime()));
@@ -121,6 +179,21 @@ public:
     void EnqueueEnableContinuousRead(uint8_t slaveId, microseconds readTime)
     {
         SetModbusRTUSlaveId(slaveId);
+        Port->Expect(WrapPDU({
+                         0x03, // function code
+                         0x00, // starting address Hi
+                         0x72, // starting address Lo
+                         0x00, // quantity Hi
+                         0x01  // quantity Lo
+                     }),
+                     WrapPDU({
+                         0x03, // function code
+                         0x02, // byte count
+                         0x00, // data Hi
+                         0x00  // data Lo
+                     }),
+                     __func__,
+                     readTime);
         Port->Expect(WrapPDU({
                          0x06, // function code
                          0x00, // starting address Hi
@@ -135,6 +208,36 @@ public:
                          0x00, // value Hi
                          0x01  // value Lo
                      }),
+                     __func__,
+                     readTime);
+    }
+
+    void EnqueueWriteLocalTime(uint8_t slaveId, uint64_t localTime, microseconds readTime, uint8_t exceptionCode = 0)
+    {
+        SetModbusRTUSlaveId(slaveId);
+        std::vector<int> request = {
+            0x10, // function code
+            0x01, // starting address Hi
+            0xC4, // starting address Lo
+            0x00, // quantity Hi
+            0x04, // quantity Lo
+            0x08  // byte count
+        };
+        for (auto i = 0; i < 8; ++i) {
+            request.push_back((localTime >> (56 - i * 8)) & 0xFF);
+        }
+        Port->Expect(WrapPDU(request),
+                     exceptionCode ? WrapPDU({
+                                         0x90,         // function code + exception bit
+                                         exceptionCode //
+                                     })
+                                   : WrapPDU({
+                                         0x10, // function code
+                                         0x01, // starting address Hi
+                                         0xC4, // starting address Lo
+                                         0x00, // quantity Hi
+                                         0x04  // quantity Lo
+                                     }),
                      __func__,
                      readTime);
     }
@@ -226,6 +329,46 @@ public:
                      readTime);
     }
 
+    std::vector<int> EnableEventsRequest(uint16_t addr)
+    {
+        return WrapPDU({
+            0x46,               // function code
+            0x18,               // subcommand
+            0x0A,               // data size
+            0x03,               // holding
+            (addr >> 8) & 0xFF, // address Hi
+            addr & 0xFF,        // address Lo
+            0x01,               // count
+            0x01,               // enable
+            0x0F,               // disable reset event
+            0x00,               //
+            0x00,               //
+            0x01,               //
+            0x00                //
+        });
+    }
+
+    void EnqueueEnableEventsNoResponse(uint8_t slaveId, uint16_t addr, microseconds readTime)
+    {
+        SetModbusRTUSlaveId(slaveId);
+        Port->ExpectNoResponse(EnableEventsRequest(addr), __func__, readTime);
+    }
+
+    void EnqueueEnableEventsException(uint8_t slaveId,
+                                      uint16_t addr,
+                                      microseconds readTime,
+                                      uint8_t exceptionCode = Modbus::ILLEGAL_FUNCTION)
+    {
+        SetModbusRTUSlaveId(slaveId);
+        Port->Expect(EnableEventsRequest(addr),
+                     WrapPDU({
+                         0xC6,         // function code + exception bit
+                         exceptionCode //
+                     }),
+                     __func__,
+                     readTime);
+    }
+
     void EnqueueEnableEvents(uint8_t slaveId,
                              uint16_t addr,
                              microseconds readTime,
@@ -233,27 +376,36 @@ public:
                              bool error = false)
     {
         SetModbusRTUSlaveId(slaveId);
-        Port->Expect(WrapPDU({
-                         0x46,               // function code
-                         0x18,               // subcommand
-                         0x0A,               // data size
-                         0x03,               // holding
-                         (addr >> 8) & 0xFF, // address Hi
-                         addr & 0xFF,        // address Lo
-                         0x01,               // count
-                         0x01,               // enable
-                         0x0F,               // disable reset event
-                         0x00,               //
-                         0x00,               //
-                         0x01,               //
-                         0x00                //
-                     }),
+        Port->Expect(EnableEventsRequest(addr),
                      WrapPDU({
                          0x46,                // function code
                          error ? 0x14 : 0x18, // subcommand
                          0x02,                // data size
                          res,                 //
                          0x00                 //
+                     }),
+                     __func__,
+                     readTime);
+    }
+
+    void EnqueueDisableEvents(uint8_t slaveId, uint16_t addr, microseconds readTime)
+    {
+        SetModbusRTUSlaveId(slaveId);
+        Port->Expect(WrapPDU({
+                         0x46,               // function code
+                         0x18,               // subcommand
+                         0x05,               // data size
+                         0x03,               // holding
+                         (addr >> 8) & 0xFF, // address Hi
+                         addr & 0xFF,        // address Lo
+                         0x01,               // count
+                         0x00                // disable
+                     }),
+                     WrapPDU({
+                         0x46, // function code
+                         0x18, // subcommand
+                         0x01, // data size
+                         0x00  //
                      }),
                      __func__,
                      readTime);
@@ -307,6 +459,44 @@ public:
         return {0x46, 0x12};
     }
 
+    std::vector<int> WriteSetupRegisterRequest(uint16_t addr, uint16_t value)
+    {
+        SetModbusRTUSlaveId(1);
+        return WrapPDU({
+            0x06,                // function code
+            (addr >> 8) & 0xFF,  // address Hi
+            addr & 0xFF,         // address Lo
+            (value >> 8) & 0xFF, // value Hi
+            value & 0xFF         // value Lo
+        });
+    }
+
+    void EnqueueWriteSetupRegisterNoResponse(uint16_t addr, uint16_t value, microseconds readTime)
+    {
+        Port->ExpectNoResponse(WriteSetupRegisterRequest(addr, value), __func__, readTime);
+    }
+
+    void EnqueueWriteSetupRegister(uint16_t addr, uint16_t value, microseconds readTime)
+    {
+        auto request = WriteSetupRegisterRequest(addr, value);
+        Port->Expect(request, request, __func__, readTime);
+    }
+
+    // Cycles through malformed response, response timeout and port error
+    void EnqueueEnableEventsFailure(size_t attempt)
+    {
+        switch (attempt % 3) {
+            case 0:
+                EnqueueEnableEvents(1, 1, 10ms, 0x01, true);
+                break;
+            case 1:
+                EnqueueEnableEventsNoResponse(1, 1, 10ms);
+                break;
+            default:
+                Port->FailNextWrite();
+        }
+    }
+
     PExpector Expector() const override
     {
         return Port;
@@ -343,10 +533,91 @@ public:
                                                DeviceFactory.GetProtocol("modbus"));
     }
 
+    std::shared_ptr<TModbusDevice> MakeOnlyEventsDevice()
+    {
+        Port->SetBaudRate(115200);
+        auto config = MakeDeviceConfig("device1", "1");
+        config.CommonConfig->RequestDelay = 10ms;
+        config.CommonConfig->DeviceTimeout = 0ms;
+        config.CommonConfig->DeviceMaxFailCycles = 1;
+        auto device = MakeDevice(config);
+        AddRegister(*device, 1, 0ms, TRegisterConfig::TSporadicMode::ONLY_EVENTS);
+        return device;
+    }
+
+    void EmitRegister(PRegister reg)
+    {
+        std::string errorMsg;
+        if (reg->GetErrorState().any()) {
+            errorMsg = " with errors: " + reg->GetErrorState().to_string();
+        }
+        Emit() << ceil<microseconds>(TimeMock.GetTime().time_since_epoch()).count() << ": " << reg->ToString()
+               << errorMsg;
+    }
+
+    //! The client is kept till the end of the test, so it does not close the port before TearDown
+    void MakeSerialClient(PSerialDevice device)
+    {
+        SerialClient = std::make_shared<TSerialClient>(FeaturePort, TPortOpenCloseLogic::TSettings(), [this]() {
+            return TimeMock.GetTime();
+        });
+        SerialClient->AddDevice(device);
+        SerialClient->SetReadCallback([this](PRegister reg) { EmitRegister(reg); });
+        SerialClient->SetErrorCallback([this](PRegister reg) { EmitRegister(reg); });
+    }
+
+    void SerialClientCycle()
+    {
+        Emit() << ceil<microseconds>(TimeMock.GetTime().time_since_epoch()).count() << ": Cycle";
+        SerialClient->Cycle();
+        Emit() << ceil<microseconds>(TimeMock.GetTime().time_since_epoch()).count() << ": Cycle end\n";
+    }
+
+    void AddTaskStream(size_t count, microseconds taskDuration)
+    {
+        for (size_t i = 0; i < count; ++i) {
+            SerialClient->AddTask(std::make_shared<TFakeSerialClientTask>(*this,
+                                                                          TimeMock,
+                                                                          "task " + std::to_string(i + 1),
+                                                                          taskDuration));
+        }
+    }
+
+    //! Null deviceFromConfig makes the request to an address which is not in the config
+    PSerialClientTask MakePortLoadTask(PSerialDevice deviceFromConfig, const std::string& ensure = "configured_device")
+    {
+        Json::Value request;
+        request["slave_id"] = 1;
+        request["function"] = 3;
+        request["address"] = 5;
+        request["format"] = "HEX";
+        request["device_id"] = "device1";
+        request["protocol"] = "modbus";
+        request["ensure"] = ensure;
+        return MakeRPCPortLoadModbusTask(
+            request,
+            std::make_shared<TDeviceParametersCache>(),
+            deviceFromConfig,
+            [this](const Json::Value& result) { Emit() << "port/Load result: " << result["response"].asString(); },
+            [this](WBMQTT::TMqttRpcErrorCode code, const std::string& message) {
+                Emit() << "port/Load error " << code << ": " << message;
+            });
+    }
+
+    std::shared_ptr<TModbusDevice> MakeOnlyEventsDeviceWithSetup()
+    {
+        auto device = MakeOnlyEventsDevice();
+        device->AddSetupItem(
+            std::make_shared<TDeviceSetupItemConfig>("setup", TRegisterConfig::Create(Modbus::REG_HOLDING, 100), "5"));
+        return device;
+    }
+
     std::shared_ptr<TFakeSerialPortWithTime> Port;
     std::shared_ptr<TFeaturePort> FeaturePort;
     TTimeMock TimeMock;
+    system_clock::time_point SystemTime;
     TSerialDeviceFactory DeviceFactory;
+    PSerialClient SerialClient;
 };
 
 TEST_F(TPollTest, SingleDeviceSingleRegister)
@@ -680,10 +951,9 @@ TEST_F(TPollTest, SingleDeviceSingleRegisterWithEventsAndErrors)
 TEST_F(TPollTest, SingleDeviceEnableEventsError)
 {
     // One register with events
-    // 1. Events must be enabled
-    // 2. Read once by normal request
-    // 3. Events read requests are sent every 50ms
-    // 4. Some read requests have errors
+    // 1. Enabling events fails with a malformed response, the device stays connected and the register is polled
+    // 2. Enabling events is retried on the next cycle, the device reports that events are not enabled
+    // 3. The register is polled by normal requests
 
     Port->SetBaudRate(115200);
     auto config = MakeDeviceConfig("device1", "1");
@@ -696,7 +966,9 @@ TEST_F(TPollTest, SingleDeviceEnableEventsError)
 
     // Read registers
     EnqueueEnableEvents(1, 1, 10ms, 0x01, true);
+    EnqueueReadHolding(1, 1, 1, 10ms);
     Cycle(serialClient, lastAccessedDevice);
+    EXPECT_EQ(device->GetConnectionState(), TDeviceConnectionState::CONNECTED);
 
     // Events are disabled, poll register
     EnqueueEnableEvents(1, 1, 10ms, 0x00);
@@ -707,6 +979,204 @@ TEST_F(TPollTest, SingleDeviceEnableEventsError)
         EnqueueReadHolding(1, 1, 1, 10ms);
         Cycle(serialClient, lastAccessedDevice);
     }
+}
+
+TEST_F(TPollTest, EnableEventsProgressiveRetry)
+{
+    // One register with events, the device stays connected all the time
+    // 1. Enabling events fails with a malformed response, a timeout or a port error in turn
+    // 2. The register is polled by normal requests
+    // 3. The first retry is made on the next access, then after 10, 20, 40 seconds and so on up to 30 minutes
+    // 4. No enabling requests are sent a second before the retry time
+    // 5. The last retry succeeds and events are read
+    auto device = MakeOnlyEventsDevice();
+    TSerialClientRegisterAndEventsReader serialClient({device}, 50ms, [this]() { return TimeMock.GetTime(); });
+    TSerialClientDeviceAccessHandler lastAccessedDevice(serialClient.GetEventsReader());
+
+    size_t attempt = 0;
+    for (size_t i = 0; i < 2; ++i) {
+        EnqueueEnableEventsFailure(attempt++);
+        EnqueueReadHolding(1, 1, 1, 10ms);
+        Cycle(serialClient, lastAccessedDevice);
+        EXPECT_EQ(device->GetConnectionState(), TDeviceConnectionState::CONNECTED);
+    }
+
+    std::vector<seconds> intervals = {10s, 20s, 40s, 80s, 160s, 320s, 640s, 1280s, 1800s, 1800s};
+    for (size_t i = 0; i < intervals.size(); ++i) {
+        TimeMock.AddTime(intervals[i] - 1s);
+        EnqueueReadHolding(1, 1, 1, 10ms);
+        Cycle(serialClient, lastAccessedDevice);
+
+        TimeMock.AddTime(1s);
+        if (i + 1 < intervals.size()) {
+            EnqueueEnableEventsFailure(attempt++);
+        } else {
+            EnqueueEnableEvents(1, 1, 10ms);
+        }
+        EnqueueReadHolding(1, 1, 1, 10ms);
+        Cycle(serialClient, lastAccessedDevice);
+        EXPECT_EQ(device->GetConnectionState(), TDeviceConnectionState::CONNECTED);
+    }
+
+    for (size_t i = 0; i < 3; ++i) {
+        EnqueueReadEvents(4ms);
+        Cycle(serialClient, lastAccessedDevice);
+    }
+}
+
+TEST_F(TPollTest, EnableEventsNoRetryAfterException)
+{
+    // One register with events
+    // 1. Enabling events fails with a malformed response
+    // 2. The retry on the next access gets a Modbus exception
+    // 3. Enabling events is not retried anymore
+    auto device = MakeOnlyEventsDevice();
+    TSerialClientRegisterAndEventsReader serialClient({device}, 50ms, [this]() { return TimeMock.GetTime(); });
+    TSerialClientDeviceAccessHandler lastAccessedDevice(serialClient.GetEventsReader());
+
+    EnqueueEnableEvents(1, 1, 10ms, 0x01, true);
+    EnqueueReadHolding(1, 1, 1, 10ms);
+    Cycle(serialClient, lastAccessedDevice);
+
+    EnqueueEnableEventsException(1, 1, 10ms);
+    EnqueueReadHolding(1, 1, 1, 10ms);
+    Cycle(serialClient, lastAccessedDevice);
+
+    for (auto interval: {0s, 10s, 3600s}) {
+        TimeMock.AddTime(interval);
+        EnqueueReadHolding(1, 1, 1, 10ms);
+        Cycle(serialClient, lastAccessedDevice);
+    }
+    EXPECT_EQ(device->GetConnectionState(), TDeviceConnectionState::CONNECTED);
+}
+
+TEST_F(TPollTest, EnableEventsReconnect)
+{
+    // One register with events
+    // 1. Enabling events fails on the connected device until the retry interval grows to 20 seconds
+    // 2. The device is disconnected
+    // 3. Enabling events is tried before each register read while the device is disconnected
+    // 4. The device is reconnected, the retry is made on the next access and then after 10 seconds
+    auto device = MakeOnlyEventsDevice();
+    TSerialClientRegisterAndEventsReader serialClient({device}, 50ms, [this]() { return TimeMock.GetTime(); });
+    TSerialClientDeviceAccessHandler lastAccessedDevice(serialClient.GetEventsReader());
+
+    for (auto interval: {0s, 0s, 10s}) {
+        TimeMock.AddTime(interval);
+        EnqueueEnableEvents(1, 1, 10ms, 0x01, true);
+        EnqueueReadHolding(1, 1, 1, 10ms);
+        Cycle(serialClient, lastAccessedDevice);
+    }
+
+    EnqueueReadHoldingError(1, 1, 1, 10ms);
+    Cycle(serialClient, lastAccessedDevice);
+    EXPECT_EQ(device->GetConnectionState(), TDeviceConnectionState::DISCONNECTED);
+
+    for (size_t i = 0; i < 3; ++i) {
+        EnqueueEnableEventsNoResponse(1, 1, 10ms);
+        EnqueueReadHoldingError(1, 1, 1, 10ms);
+        Cycle(serialClient, lastAccessedDevice);
+        EXPECT_EQ(device->GetConnectionState(), TDeviceConnectionState::DISCONNECTED);
+    }
+
+    EnqueueEnableEventsNoResponse(1, 1, 10ms);
+    EnqueueReadHolding(1, 1, 1, 10ms);
+    Cycle(serialClient, lastAccessedDevice);
+    EXPECT_EQ(device->GetConnectionState(), TDeviceConnectionState::CONNECTED);
+
+    EnqueueEnableEvents(1, 1, 10ms, 0x01, true);
+    EnqueueReadHolding(1, 1, 1, 10ms);
+    Cycle(serialClient, lastAccessedDevice);
+
+    TimeMock.AddTime(9s);
+    EnqueueReadHolding(1, 1, 1, 10ms);
+    Cycle(serialClient, lastAccessedDevice);
+
+    TimeMock.AddTime(1s);
+    EnqueueEnableEvents(1, 1, 10ms);
+    EnqueueReadHolding(1, 1, 1, 10ms);
+    Cycle(serialClient, lastAccessedDevice);
+    EXPECT_EQ(device->GetConnectionState(), TDeviceConnectionState::CONNECTED);
+}
+
+TEST_F(TPollTest, EnableEventsAfterSetup)
+{
+    // One register with events and one setup register
+    // 1. The setup register is written, then enabling events fails with a malformed response
+    // 2. The register is polled by normal requests
+    // 3. Enabling events is retried on the next access and succeeds
+
+    auto device = MakeOnlyEventsDevice();
+    device->AddSetupItem(
+        std::make_shared<TDeviceSetupItemConfig>("setup", TRegisterConfig::Create(Modbus::REG_HOLDING, 100), "5"));
+    TSerialClientRegisterAndEventsReader serialClient({device}, 50ms, [this]() { return TimeMock.GetTime(); });
+    TSerialClientDeviceAccessHandler lastAccessedDevice(serialClient.GetEventsReader());
+
+    EnqueueWriteSetupRegister(100, 5, 10ms);
+    EnqueueEnableEvents(1, 1, 10ms, 0x01, true);
+    EnqueueReadHolding(1, 1, 1, 10ms);
+    Cycle(serialClient, lastAccessedDevice);
+    EXPECT_EQ(device->GetConnectionState(), TDeviceConnectionState::CONNECTED);
+
+    EnqueueEnableEvents(1, 1, 10ms);
+    EnqueueReadHolding(1, 1, 1, 10ms);
+    Cycle(serialClient, lastAccessedDevice);
+}
+
+TEST_F(TPollTest, EnableEventsPartialFailure)
+{
+    // Registers with events are enabled by two requests
+    // 1. The first request succeeds, the second one fails with a malformed response
+    // 2. Events are not read, all registers are polled by normal requests
+    // 3. The retry on the next access fails
+    // 4. The next retry succeeds, but the device reports that no events are enabled
+    // 5. Events are not read, all registers are still polled by normal requests
+
+    const uint16_t REG_COUNT = 120;
+    const uint16_t FIRST_REQUEST_REG_COUNT = 119;
+    auto device = MakeOnlyEventsDevice();
+    for (uint16_t addr = 2; addr <= REG_COUNT; ++addr) {
+        AddRegister(*device, addr, 0ms, TRegisterConfig::TSporadicMode::ONLY_EVENTS);
+    }
+    TSerialClientRegisterAndEventsReader serialClient({device}, 50ms, [this]() { return TimeMock.GetTime(); });
+    TSerialClientDeviceAccessHandler lastAccessedDevice(serialClient.GetEventsReader());
+
+    std::vector<int> firstRequest =
+        {0x46, 0x18, 4 + FIRST_REQUEST_REG_COUNT, 0x03, 0x00, 0x01, FIRST_REQUEST_REG_COUNT};
+    firstRequest.insert(firstRequest.end(), FIRST_REQUEST_REG_COUNT, 0x01);
+    std::vector<int> enabledResponse = {0x46, 0x18, 15};
+    enabledResponse.insert(enabledResponse.end(), 15, 0xFF);
+    std::vector<int> notEnabledResponse = {0x46, 0x18, 15};
+    notEnabledResponse.insert(notEnabledResponse.end(), 15, 0x00);
+    std::vector<int> secondRequest =
+        {0x46, 0x18, 0x0A, 0x03, 0x00, REG_COUNT, 0x01, 0x01, 0x0F, 0x00, 0x00, 0x01, 0x00};
+    std::vector<int> badResponse = {0x46, 0x14, 0x02, 0x01, 0x00};
+
+    SetModbusRTUSlaveId(1);
+    Port->Expect(WrapPDU(firstRequest), WrapPDU(enabledResponse), "EnableEventsFirstRequest", 10ms);
+    Port->Expect(WrapPDU(secondRequest), WrapPDU(badResponse), "EnableEventsSecondRequest", 10ms);
+    EnqueueReadHolding(1, 1, 1, 10ms);
+    Cycle(serialClient, lastAccessedDevice);
+    EXPECT_FALSE(serialClient.GetEventsReader()->HasDevicesWithEnabledEvents());
+    EXPECT_FALSE(device->GetRegisters().front()->IsExcludedFromPolling());
+
+    SetModbusRTUSlaveId(1);
+    Port->Expect(WrapPDU(firstRequest), WrapPDU(badResponse), "EnableEventsFirstRequest", 10ms);
+    for (uint16_t addr = 2; addr <= 5; ++addr) {
+        EnqueueReadHolding(1, addr, 1, 10ms);
+        Cycle(serialClient, lastAccessedDevice);
+    }
+
+    TimeMock.AddTime(10s);
+    SetModbusRTUSlaveId(1);
+    Port->Expect(WrapPDU(firstRequest), WrapPDU(notEnabledResponse), "EnableEventsFirstRequest", 10ms);
+    Port->Expect(WrapPDU(secondRequest), WrapPDU({0x46, 0x18, 0x02, 0x00, 0x00}), "EnableEventsSecondRequest", 10ms);
+    for (uint16_t addr = 6; addr <= 9; ++addr) {
+        EnqueueReadHolding(1, addr, 1, 10ms);
+        Cycle(serialClient, lastAccessedDevice);
+    }
+    EXPECT_FALSE(serialClient.GetEventsReader()->HasDevicesWithEnabledEvents());
+    EXPECT_FALSE(device->GetRegisters().front()->IsExcludedFromPolling());
 }
 
 TEST_F(TPollTest, SemiSporadicRegister)
@@ -744,6 +1214,70 @@ TEST_F(TPollTest, SemiSporadicRegister)
         // Not enough time for polling
         Cycle(serialClient, lastAccessedDevice);
     }
+}
+
+TEST_F(TPollTest, PortFastModbusDisabled)
+{
+    // Registers with events on a port with disabled Fast Modbus
+    // 1. Events are neither enabled nor read
+    // 2. Both registers are polled by normal requests
+
+    FeaturePort = std::make_shared<TFeaturePort>(Port, false, false, true);
+    Port->SetBaudRate(115200);
+    auto config = MakeDeviceConfig("device1", "1");
+    config.CommonConfig->RequestDelay = 10ms;
+    auto device = MakeDevice(config);
+    AddRegister(*device, 1, 0ms, TRegisterConfig::TSporadicMode::ONLY_EVENTS);
+    AddRegister(*device, 2, 0ms, TRegisterConfig::TSporadicMode::EVENTS_AND_POLLING);
+
+    TSerialClientRegisterAndEventsReader serialClient({device}, 50ms, [this]() { return TimeMock.GetTime(); });
+    TSerialClientDeviceAccessHandler lastAccessedDevice(serialClient.GetEventsReader());
+
+    for (size_t i = 0; i < 3; ++i) {
+        EnqueueReadHolding(1, 1, 1, 10ms);
+        Cycle(serialClient, lastAccessedDevice);
+        EnqueueReadHolding(1, 2, 1, 10ms);
+        Cycle(serialClient, lastAccessedDevice);
+    }
+}
+
+TEST_F(TPollTest, DeviceFastModbusDisabled)
+{
+    // Two devices with events, Fast Modbus is disabled for the first one, but events are left enabled on it
+    // since the previous start
+    // 1. Events are enabled only for the second device
+    // 2. The register of the first device is polled by normal requests
+    // 3. An event from the first device is unexpected, events of the register are disabled
+
+    Port->SetBaudRate(115200);
+    auto config1 = MakeDeviceConfig("device1", "1");
+    config1.CommonConfig->RequestDelay = 10ms;
+    config1.CommonConfig->DisableFastModbus = true;
+    auto device1 = MakeDevice(config1);
+    AddRegister(*device1, 1, 0ms, TRegisterConfig::TSporadicMode::ONLY_EVENTS);
+
+    auto config2 = MakeDeviceConfig("device2", "2");
+    config2.CommonConfig->RequestDelay = 10ms;
+    auto device2 = MakeDevice(config2);
+    AddRegister(*device2, 1, 0ms, TRegisterConfig::TSporadicMode::ONLY_EVENTS);
+
+    TSerialClientRegisterAndEventsReader serialClient({device1, device2}, 50ms, [this]() {
+        return TimeMock.GetTime();
+    });
+    TSerialClientDeviceAccessHandler lastAccessedDevice(serialClient.GetEventsReader());
+
+    EnqueueReadHolding(1, 1, 1, 10ms);
+    Cycle(serialClient, lastAccessedDevice);
+    EnqueueEnableEvents(2, 1, 10ms);
+    EnqueueReadHolding(2, 1, 1, 10ms);
+    Cycle(serialClient, lastAccessedDevice);
+    EnqueueReadHolding(1, 1, 1, 10ms);
+    Cycle(serialClient, lastAccessedDevice);
+
+    EnqueueEventsExchange(4ms, 0, 0, 0, HoldingEventResponse(0, 1, 0x1234), 1);
+    EnqueueEventsExchange(4ms, 1, 1, 0, NoEventsResponse(), 0xFD);
+    EnqueueDisableEvents(1, 1, 4ms);
+    Cycle(serialClient, lastAccessedDevice);
 }
 
 TEST_F(TPollTest, ReconnectWithOnlyEvents)
@@ -1110,4 +1644,299 @@ TEST_F(TPollTest, EventsCapPersistsBetweenReadingSessions)
     // Session 4: back to min_slave 0, the bus is now quiet
     EnqueueEventsExchange(60ms, 0, 0, 0, NoEventsResponse(), 0xFD);
     Cycle(serialClient, lastAccessedDevice);
+}
+
+TEST_F(TPollTest, TimeSync)
+{
+    // One register, time synchronization every 24 hours
+    // 1. Local time must be written after the first read
+    // 2. No new write during the interval
+    // 3. Local time must be written again after the interval
+
+    Port->SetBaudRate(115200);
+
+    auto config = MakeDeviceConfig("device1", "1");
+    config.CommonConfig->TimeSyncInterval = 24h;
+
+    auto device = MakeDevice(config);
+    AddRegister(*device, 1);
+
+    TSerialClientRegisterAndEventsReader serialClient(
+        {device},
+        50ms,
+        [this]() { return TimeMock.GetTime(); },
+        [this]() { return SystemTime; });
+    TSerialClientDeviceAccessHandler lastAccessedDevice(serialClient.GetEventsReader());
+
+    EnqueueReadHolding(1, 1, 1, 10ms);
+    EnqueueWriteLocalTime(1, FAKE_LOCAL_TIME, 10ms);
+    Cycle(serialClient, lastAccessedDevice);
+
+    EnqueueReadHolding(1, 1, 1, 10ms);
+    Cycle(serialClient, lastAccessedDevice);
+
+    SystemTime += 23h;
+    EnqueueReadHolding(1, 1, 1, 10ms);
+    Cycle(serialClient, lastAccessedDevice);
+
+    SystemTime += 2h;
+    EnqueueReadHolding(1, 1, 1, 10ms);
+    EnqueueWriteLocalTime(1, FAKE_LOCAL_TIME + duration_cast<seconds>(25h).count(), 10ms);
+    Cycle(serialClient, lastAccessedDevice);
+}
+
+TEST_F(TPollTest, TimeSyncDisabled)
+{
+    // Zero interval disables time synchronization, only registers are read
+
+    Port->SetBaudRate(115200);
+
+    auto config = MakeDeviceConfig("device1", "1");
+    config.CommonConfig->TimeSyncInterval = TimeSyncDisabled;
+
+    auto device = MakeDevice(config);
+    AddRegister(*device, 1);
+
+    TSerialClientRegisterAndEventsReader serialClient(
+        {device},
+        50ms,
+        [this]() { return TimeMock.GetTime(); },
+        [this]() { return SystemTime; });
+    TSerialClientDeviceAccessHandler lastAccessedDevice(serialClient.GetEventsReader());
+
+    for (size_t i = 0; i < 3; ++i) {
+        EnqueueReadHolding(1, 1, 1, 10ms);
+        Cycle(serialClient, lastAccessedDevice);
+        SystemTime += 25h;
+    }
+}
+
+TEST_F(TPollTest, TimeSyncTransientFailure)
+{
+    // One register, time synchronization every 24 hours
+    // Device fails to write local time, but the register is supported,
+    // so the attempt is repeated on the next poll
+
+    Port->SetBaudRate(115200);
+
+    auto config = MakeDeviceConfig("device1", "1");
+    config.CommonConfig->TimeSyncInterval = 24h;
+
+    auto device = MakeDevice(config);
+    AddRegister(*device, 1);
+
+    TSerialClientRegisterAndEventsReader serialClient(
+        {device},
+        50ms,
+        [this]() { return TimeMock.GetTime(); },
+        [this]() { return SystemTime; });
+    TSerialClientDeviceAccessHandler lastAccessedDevice(serialClient.GetEventsReader());
+
+    EnqueueReadHolding(1, 1, 1, 10ms);
+    EnqueueWriteLocalTime(1, FAKE_LOCAL_TIME, 10ms, SLAVE_DEVICE_FAILURE);
+    Cycle(serialClient, lastAccessedDevice);
+
+    EnqueueReadHolding(1, 1, 1, 10ms);
+    EnqueueWriteLocalTime(1, FAKE_LOCAL_TIME, 10ms);
+    Cycle(serialClient, lastAccessedDevice);
+}
+
+TEST_F(TPollTest, TimeSyncNotSupported)
+{
+    // One register, time synchronization every 24 hours
+    // 1. Device replies with ILLEGAL_DATA_ADDRESS to the local time write on the first poll
+    // 2. No new attempts while the device is connected, even after the interval
+    // 3. The attempt is repeated after reconnect
+
+    Port->SetBaudRate(115200);
+
+    auto config = MakeDeviceConfig("device1", "1");
+    config.CommonConfig->TimeSyncInterval = 24h;
+    config.CommonConfig->DeviceTimeout = 0ms;
+    config.CommonConfig->DeviceMaxFailCycles = 1;
+
+    auto device = MakeDevice(config);
+    AddRegister(*device, 1);
+
+    TSerialClientRegisterAndEventsReader serialClient(
+        {device},
+        50ms,
+        [this]() { return TimeMock.GetTime(); },
+        [this]() { return SystemTime; });
+    TSerialClientDeviceAccessHandler lastAccessedDevice(serialClient.GetEventsReader());
+
+    EnqueueReadHolding(1, 1, 1, 10ms);
+    EnqueueWriteLocalTime(1, FAKE_LOCAL_TIME, 10ms, Modbus::ILLEGAL_DATA_ADDRESS);
+    Cycle(serialClient, lastAccessedDevice);
+    EXPECT_EQ(device->GetConnectionState(), TDeviceConnectionState::CONNECTED);
+
+    SystemTime += 25h;
+    EnqueueReadHolding(1, 1, 1, 10ms);
+    Cycle(serialClient, lastAccessedDevice);
+
+    EnqueueReadHoldingError(1, 1, 1, 10ms);
+    Cycle(serialClient, lastAccessedDevice);
+    EXPECT_EQ(device->GetConnectionState(), TDeviceConnectionState::DISCONNECTED);
+
+    EnqueueReadHolding(1, 1, 1, 10ms);
+    EnqueueWriteLocalTime(1, FAKE_LOCAL_TIME + duration_cast<seconds>(25h).count(), 10ms);
+    Cycle(serialClient, lastAccessedDevice);
+    EXPECT_EQ(device->GetConnectionState(), TDeviceConnectionState::CONNECTED);
+}
+
+TEST_F(TPollTest, RPCQueueDoesNotStarveEvents)
+{
+    // One register with events and one polled register, the queue is never empty
+    // 1. The tasks run in the order they are added
+    // 2. After the task during which the events period expires the events are read
+    // 3. The polled register is not read until the queue is empty
+
+    auto device = MakeOnlyEventsDevice();
+    AddRegister(*device, 2);
+    MakeSerialClient(device);
+
+    EnqueueEnableEvents(1, 1, 10ms);
+    EnqueueReadHolding(1, 1, 1, 10ms);
+    SerialClientCycle();
+
+    AddTaskStream(10, 20ms);
+    EnqueueReadEvents(4ms);
+    // The value is published between the tasks
+    EnqueueEventsExchange(4ms, 0, 0, 0, HoldingEventResponse(0, 1, 0x1234), 1);
+    EnqueueEventsExchange(4ms, 1, 1, 0, NoEventsResponse(), 0xFD);
+    EnqueueReadEvents(4ms);
+    EnqueueReadEvents(4ms);
+    // Polled after the last task
+    EnqueueReadHolding(1, 2, 1, 10ms);
+    SerialClientCycle();
+}
+
+TEST_F(TPollTest, SingleRPCIsExecutedImmediately)
+{
+    // One register with events, the events period has expired before the task is added
+    // The task runs first, the events are read after it
+
+    auto device = MakeOnlyEventsDevice();
+    MakeSerialClient(device);
+
+    EnqueueEnableEvents(1, 1, 10ms);
+    EnqueueReadHolding(1, 1, 1, 10ms);
+    SerialClientCycle();
+
+    TimeMock.AddTime(100ms);
+    SerialClient->AddTask(std::make_shared<TFakeSerialClientTask>(*this, TimeMock, "task", 20ms));
+    EnqueueReadEvents(4ms);
+    SerialClientCycle();
+}
+
+TEST_F(TPollTest, PortLoadEnsureConfiguredDevicePreparesDevice)
+{
+    // The first port/Load with ensure configured_device writes the setup register, enables events and sends the
+    // request. The next one only sends the request
+
+    auto device = MakeOnlyEventsDeviceWithSetup();
+    TSerialClientRegisterAndEventsReader serialClient({device}, 50ms, [this]() { return TimeMock.GetTime(); });
+    TSerialClientDeviceAccessHandler lastAccessedDevice(serialClient.GetEventsReader());
+
+    EnqueueWriteSetupRegister(100, 5, 10ms);
+    EnqueueEnableEvents(1, 1, 10ms);
+    EnqueueReadHolding(1, 5, 1, 10ms);
+    MakePortLoadTask(device)->Run(FeaturePort, lastAccessedDevice, {device});
+    EXPECT_EQ(device->GetConnectionState(), TDeviceConnectionState::CONNECTED);
+    EXPECT_TRUE(serialClient.GetEventsReader()->HasDevicesWithEnabledEvents());
+
+    EnqueueReadHolding(1, 5, 1, 10ms);
+    MakePortLoadTask(device)->Run(FeaturePort, lastAccessedDevice, {device});
+}
+
+TEST_F(TPollTest, PortLoadWithoutDeviceSetup)
+{
+    // A config device which is not set up, port/Load only sends the request
+    // 1. With ensure nothing
+    // 2. With ensure configured_device to an address which is not in the config
+
+    auto device = MakeOnlyEventsDeviceWithSetup();
+    TSerialClientRegisterAndEventsReader serialClient({device}, 50ms, [this]() { return TimeMock.GetTime(); });
+    TSerialClientDeviceAccessHandler lastAccessedDevice(serialClient.GetEventsReader());
+
+    EnqueueReadHolding(1, 5, 1, 10ms);
+    MakePortLoadTask(device, "nothing")->Run(FeaturePort, lastAccessedDevice, {device});
+    EnqueueReadHolding(1, 5, 1, 10ms);
+    MakePortLoadTask(nullptr)->Run(FeaturePort, lastAccessedDevice, {device});
+    EXPECT_NE(device->GetConnectionState(), TDeviceConnectionState::CONNECTED);
+    EXPECT_FALSE(serialClient.GetEventsReader()->HasDevicesWithEnabledEvents());
+}
+
+TEST_F(TPollTest, EnableEventsAnswerConnectsDevice)
+{
+    // A device without setup registers
+    // 1. A gateway answers the events enabling with an exception, the device is not connected
+    // 2. The device answers the events enabling of port/Load with ensure configured_device with a Modbus
+    //    exception, the device is connected, the request is sent
+
+    auto device = MakeOnlyEventsDevice();
+    TSerialClientRegisterAndEventsReader serialClient({device}, 50ms, [this]() { return TimeMock.GetTime(); });
+    TSerialClientDeviceAccessHandler lastAccessedDevice(serialClient.GetEventsReader());
+
+    EnqueueEnableEventsException(1, 1, 10ms, Modbus::GATEWAY_TARGET_DEVICE_FAILED_TO_RESPOND);
+    lastAccessedDevice.PrepareToAccess(*FeaturePort, device);
+    EXPECT_NE(device->GetConnectionState(), TDeviceConnectionState::CONNECTED);
+
+    EnqueueEnableEventsException(1, 1, 10ms);
+    EnqueueReadHolding(1, 5, 1, 10ms);
+    MakePortLoadTask(device)->Run(FeaturePort, lastAccessedDevice, {device});
+    EXPECT_EQ(device->GetConnectionState(), TDeviceConnectionState::CONNECTED);
+}
+
+TEST_F(TPollTest, PortLoadEnsureConfiguredDeviceSetupFails)
+{
+    // The setup register write of port/Load with ensure configured_device is not answered
+    // The request is not sent, an error is returned
+
+    auto device = MakeOnlyEventsDeviceWithSetup();
+    TSerialClientRegisterAndEventsReader serialClient({device}, 50ms, [this]() { return TimeMock.GetTime(); });
+    TSerialClientDeviceAccessHandler lastAccessedDevice(serialClient.GetEventsReader());
+
+    EnqueueWriteSetupRegisterNoResponse(100, 5, 10ms);
+    MakePortLoadTask(device)->Run(FeaturePort, lastAccessedDevice, {device});
+}
+
+TEST_F(TPollTest, PortLoadEnsureConfiguredDeviceEnablingNotAnswered)
+{
+    // port/Load with ensure configured_device writes the setup register, the events enabling is not answered,
+    // the request is sent
+
+    auto device = MakeOnlyEventsDeviceWithSetup();
+    TSerialClientRegisterAndEventsReader serialClient({device}, 50ms, [this]() { return TimeMock.GetTime(); });
+    TSerialClientDeviceAccessHandler lastAccessedDevice(serialClient.GetEventsReader());
+
+    EnqueueWriteSetupRegister(100, 5, 10ms);
+    EnqueueEnableEventsNoResponse(1, 1, 10ms);
+    EnqueueReadHolding(1, 5, 1, 10ms);
+    MakePortLoadTask(device)->Run(FeaturePort, lastAccessedDevice, {device});
+    EXPECT_FALSE(serialClient.GetEventsReader()->HasDevicesWithEnabledEvents());
+}
+
+TEST_F(TPollTest, PortLoadEnsureConfiguredDeviceOpensClosedPort)
+{
+    // The port can not be opened, the polling goes on as for a closed port
+    // 1. port/Load with ensure configured_device opens the port, sets up the device and enables events
+    // 2. The queue is never empty, the events are read between them
+
+    auto device = MakeOnlyEventsDeviceWithSetup();
+    MakeSerialClient(device);
+
+    Port->Close();
+    Port->SetAllowOpen(false);
+    SerialClientCycle();
+
+    Port->SetAllowOpen(true);
+    SerialClient->AddTask(MakePortLoadTask(device));
+    AddTaskStream(6, 20ms);
+    EnqueueWriteSetupRegister(100, 5, 10ms);
+    EnqueueEnableEvents(1, 1, 10ms);
+    EnqueueReadHolding(1, 5, 1, 10ms);
+    EnqueueReadEvents(4ms);
+    EnqueueReadEvents(4ms);
+    SerialClientCycle();
 }

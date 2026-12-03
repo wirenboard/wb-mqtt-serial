@@ -7,6 +7,10 @@
 #include "rpc_exception.h"
 #include "wblib/exceptions.h"
 
+#ifndef __EMSCRIPTEN__
+#include "rpc_helpers.h"
+#endif
+
 #define LOG(logger) ::logger.Log() << "[RPC] "
 
 namespace
@@ -105,19 +109,16 @@ namespace
 }
 
 #ifndef __EMSCRIPTEN__
-TRPCConfigHandler::TRPCConfigHandler(const std::string& configPath,
-                                     const Json::Value& portsSchema,
-                                     PTemplateMap templates,
-                                     TDevicesConfedSchemasMap& deviceConfedSchemas,
-                                     TProtocolConfedSchemasMap& protocolConfedSchemas,
-                                     const Json::Value& groupTranslations,
+TRPCConfigHandler::TRPCConfigHandler(const Json::Value& groupTranslations,
+                                     TSerialDriverCore& serialDriverCore,
                                      WBMQTT::PMqttRpcServer rpcServer)
-    : ConfigPath(configPath),
-      PortsSchema(portsSchema),
-      Templates(templates),
-      DeviceConfedSchemas(deviceConfedSchemas),
-      ProtocolConfedSchemas(protocolConfedSchemas),
-      GroupTranslations(groupTranslations)
+    : ConfigPath(serialDriverCore.GetConfigPath()),
+      PortsSchema(serialDriverCore.GetPortsSchema()),
+      Templates(serialDriverCore.GetTemplates()),
+      DeviceConfedSchemas(serialDriverCore.GetDeviceConfedSchemas()),
+      ProtocolConfedSchemas(serialDriverCore.GetProtocolConfedSchemas()),
+      GroupTranslations(groupTranslations),
+      SerialDriverCore(serialDriverCore)
 {
     rpcServer->RegisterMethod("config", "Load", std::bind(&TRPCConfigHandler::LoadConfig, this, std::placeholders::_1));
     rpcServer->RegisterMethod("config",
@@ -140,6 +141,11 @@ TRPCConfigHandler::TRPCConfigHandler(const Json::Value& portsSchema,
 
 Json::Value TRPCConfigHandler::LoadConfig(const Json::Value& request)
 {
+#ifndef __EMSCRIPTEN__
+    if (SerialDriverCore.IsBusy()) {
+        throw TRPCException(CONFIG_BUSY_ERROR, TRPCResultCode::RPC_WRONG_PARAM_VALUE);
+    }
+#endif
     Json::Value res;
     res["config"] = MakeJsonForConfed(ConfigPath, *Templates);
     res["schema"] = PortsSchema;
@@ -178,6 +184,11 @@ Json::Value TRPCConfigHandler::GetDeviceTypes(const Json::Value& request)
 
 Json::Value TRPCConfigHandler::GetSchema(const Json::Value& request)
 {
+#ifndef __EMSCRIPTEN__
+    if (SerialDriverCore.IsBusy()) {
+        throw TRPCException(CONFIG_BUSY_ERROR, TRPCResultCode::RPC_WRONG_PARAM_VALUE);
+    }
+#endif
     std::string type = request.get("type", "").asString();
     if (type.find(PROTOCOL_PREFIX) == 0) {
         type = type.substr(PROTOCOL_PREFIX.size());

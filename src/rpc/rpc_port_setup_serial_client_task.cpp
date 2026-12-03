@@ -5,6 +5,8 @@
 #include "serial_exc.h"
 #include "wb_registers.h"
 
+#include <algorithm>
+
 namespace
 {
     TRPCPortSetupRequestItem ParseRPCPortSetupItemRequest(const Json::Value& request)
@@ -75,9 +77,22 @@ ISerialClientTask::TRunResult TRPCPortSetupSerialClientTask::Run(PFeaturePort po
                                                                  TSerialClientDeviceAccessHandler& lastAccessedDevice,
                                                                  const std::list<PSerialDevice>& polledDevices)
 {
+    if (IsCancelled()) {
+        AnswerRequestCancelled(Request->OnError);
+        return ISerialClientTask::TRunResult::OK;
+    }
     if (std::chrono::steady_clock::now() > ExpireTime) {
         if (Request->OnError) {
             Request->OnError(WBMQTT::E_RPC_REQUEST_TIMEOUT, "RPC request timeout");
+        }
+        return ISerialClientTask::TRunResult::OK;
+    }
+
+    if (!port->SupportsFastModbus() &&
+        std::any_of(Request->Items.begin(), Request->Items.end(), [](const auto& item) { return item.Sn.has_value(); }))
+    {
+        if (Request->OnError) {
+            Request->OnError(WBMQTT::E_RPC_SERVER_ERROR, "Fast Modbus is not available on the port");
         }
         return ISerialClientTask::TRunResult::OK;
     }
@@ -106,20 +121,30 @@ ISerialClientTask::TRunResult TRPCPortSetupSerialClientTask::Run(PFeaturePort po
                 fastModbusTraits.SetSn(item.Sn.value());
             }
             Modbus::TRegisterCache cache;
-            Modbus::WriteSetupRegisters(item.Sn ? static_cast<Modbus::IModbusTraits&>(fastModbusTraits)
-                                                : static_cast<Modbus::IModbusTraits&>(rtuTraits),
-                                        *port,
-                                        item.SlaveId,
-                                        item.Regs,
-                                        cache,
-                                        std::chrono::microseconds(0),
-                                        std::chrono::milliseconds(1),
-                                        frameTimeout,
-                                        false);
+            try {
+                Modbus::WriteSetupRegisters(item.Sn ? static_cast<Modbus::IModbusTraits&>(fastModbusTraits)
+                                                    : static_cast<Modbus::IModbusTraits&>(rtuTraits),
+                                            *port,
+                                            item.SlaveId,
+                                            item.Regs,
+                                            cache,
+                                            std::chrono::microseconds(0),
+                                            std::chrono::milliseconds(1),
+                                            frameTimeout,
+                                            false);
+            } catch (const TSerialDeviceTransientErrorException& e) {
+                auto device =
+                    item.Sn ? "sn " + std::to_string(item.Sn.value()) : "modbus:" + std::to_string(item.SlaveId);
+                throw TRPCException(device + ": " + e.what(), TRPCResultCode::RPC_WRONG_PARAM_VALUE);
+            }
         }
 
         if (Request->OnResult) {
             Request->OnResult(Json::Value(Json::objectValue));
+        }
+    } catch (const TRPCException& error) {
+        if (Request->OnError) {
+            Request->OnError(WBMQTT::E_RPC_SERVER_ERROR, error.what());
         }
     } catch (const std::exception& error) {
         if (Request->OnError) {

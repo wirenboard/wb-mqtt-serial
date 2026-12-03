@@ -30,9 +30,10 @@ template<class Dev> class TModbusDeviceFactory: public IDeviceFactory
     std::unique_ptr<Modbus::IModbusTraitsFactory> ModbusTraitsFactory;
 
 public:
-    TModbusDeviceFactory(std::unique_ptr<Modbus::IModbusTraitsFactory> modbusTraitsFactory)
+    TModbusDeviceFactory(std::unique_ptr<Modbus::IModbusTraitsFactory> modbusTraitsFactory,
+                         const std::string& commonDeviceSchemaRef)
         : IDeviceFactory(std::make_unique<TUint32RegisterAddressFactory>(2, /*restrictWriteAddress=*/true),
-                         "#/definitions/simple_device_with_setup",
+                         commonDeviceSchemaRef,
                          "#/definitions/common_channel_modbus"),
           ModbusTraitsFactory(std::move(modbusTraitsFactory))
     {}
@@ -42,9 +43,11 @@ public:
         TModbusDeviceConfig config;
         config.CommonConfig = deviceConfig;
         WBMQTT::JSON::Get(data, "enable_wb_continuous_read", config.EnableWbContinuousRead);
+        WBMQTT::JSON::Get(data, "wb_time_sync_interval", deviceConfig->TimeSyncInterval);
         WBMQTT::JSON::Get(data,
                           "continue_polling_on_illegal_modbus_exception",
                           deviceConfig->ContinuePollingOnIllegalModbusException);
+        WBMQTT::JSON::Get(data, "disable_fast_modbus", deviceConfig->DisableFastModbus);
         bool forceFrameTimeout = false;
         WBMQTT::JSON::Get(data, "force_frame_timeout", forceFrameTimeout);
 
@@ -58,8 +61,7 @@ class TModbusDevice: public TSerialDevice, public TUInt32SlaveId
     Modbus::TRegisterCache ModbusCache;
     TRunningAverage<std::chrono::microseconds, 10> ResponseTime;
     bool EnableWbContinuousRead;
-    bool ContinuousReadEnabled;
-    std::chrono::system_clock::time_point LastMWACTimeSync;
+    TContinuousReadStatus ContinuousReadStatus;
 
 public:
     TModbusDevice(std::unique_ptr<Modbus::IModbusTraits> modbusTraits,
@@ -67,7 +69,7 @@ public:
                   PProtocol protocol);
 
     bool GetForceFrameTimeout();
-    bool GetContinuousReadEnabled();
+    TContinuousReadStatus GetContinuousReadStatus();
 
     PRegisterRange CreateRegisterRange() const override;
     void ReadRegisterRange(TPort& port, PRegisterRange range, bool breakOnError = false) override;
@@ -80,7 +82,5 @@ public:
 protected:
     void PrepareImpl(TPort& port) override;
     void WriteRegisterImpl(TPort& port, const TRegisterConfig& reg, const TRegisterValue& value) override;
-
-private:
-    void SyncMWACTime(TPort& port);
+    void WriteTimeImpl(TPort& port, time_t deviceTime) override;
 };

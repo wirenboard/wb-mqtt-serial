@@ -11,20 +11,18 @@
 #include <getopt.h>
 #include <unistd.h>
 
-#include "confed_config_generator.h"
 #include "confed_json_generator.h"
 #include "confed_schema_generator.h"
 #include "config_schema_generator.h"
 
 #include "device_template_generator.h"
-#include "files_watcher.h"
+#include "file_utils.h"
 #include "port/serial_port.h"
-#include "rpc/rpc_config.h"
+#include "rpc/rpc_config_change_handler.h"
 #include "rpc/rpc_config_handler.h"
 #include "rpc/rpc_device_handler.h"
 #include "rpc/rpc_fw_update_handler.h"
 #include "rpc/rpc_port_handler.h"
-#include "rpc/rpc_templates_handler.h"
 
 #define STR(x) #x
 #define XSTR(x) STR(x)
@@ -99,48 +97,8 @@ namespace
              << "  -u       user      MQTT user (optional)" << endl
              << "  -P       password  MQTT user password (optional)" << endl
              << "  -T       prefix    MQTT topic prefix (optional)" << endl
-             << "  -J                 Make /etc/wb-mqtt-serial.conf from wb-mqtt-confed output" << endl
              << "  -G       options   Generate device template. Type \"-G help\" for options description" << endl
              << "  -v                 Print the version" << endl;
-    }
-
-    /**
-     * @brief Create Json::StreamWriter with defined parameters
-     *
-     * @param indentation - a string that is added before lines as indentation, "" - no indentation
-     * @param commentStyle - "All" (write comments) or "None" (do not write comments)
-     */
-    unique_ptr<Json::StreamWriter> MakeJsonWriter(const std::string& indentation, const std::string& commentStyle)
-    {
-        Json::StreamWriterBuilder builder;
-        builder["commentStyle"] = commentStyle;
-        builder["indentation"] = indentation;
-        builder["precision"] = 15;
-        return unique_ptr<Json::StreamWriter>(builder.newStreamWriter());
-    }
-
-    pair<shared_ptr<Json::Value>, PTemplateMap> LoadTemplates()
-    {
-        auto commonDeviceSchema =
-            make_shared<Json::Value>(WBMQTT::JSON::Parse(CONFED_COMMON_JSON_SCHEMA_FULL_FILE_PATH));
-        auto templates = make_shared<TTemplateMap>(
-            LoadConfigTemplatesSchema(TEMPLATES_JSON_SCHEMA_FULL_FILE_PATH, *commonDeviceSchema),
-            USER_TEMPLATES_DIR);
-        templates->AddTemplatesDir(TEMPLATES_DIR);
-        templates->AddTemplatesDir(USER_TEMPLATES_DIR);
-        return {commonDeviceSchema, templates};
-    }
-
-    void ConfedToConfig()
-    {
-        try {
-            PTemplateMap templates;
-            std::tie(std::ignore, templates) = LoadTemplates();
-            MakeJsonWriter("  ", "None")->write(MakeConfigFromConfed(std::cin, *templates), &cout);
-        } catch (const exception& e) {
-            LOG(Error) << e.what();
-            exit(EXIT_FAILURE);
-        }
     }
 
     void SetDebugLevel(const char* optarg)
@@ -187,7 +145,7 @@ namespace
     {
         int c;
 
-        while ((c = getopt(argc, argv, "d:c:h:H:p:u:P:T:jJG:v")) != -1) {
+        while ((c = getopt(argc, argv, "d:c:h:H:p:u:P:T:G:v")) != -1) {
             switch (c) {
                 case 'd':
                     SetDebugLevel(optarg);
@@ -212,9 +170,6 @@ namespace
                     mqttConfig.Password = optarg;
                     break;
                     exit(EXIT_SUCCESS);
-                case 'J': // make config JSON from confed's JSON
-                    ConfedToConfig();
-                    exit(EXIT_SUCCESS);
                 case 'G':
                     GenerateDeviceTemplate(APP_NAME, USER_TEMPLATES_DIR, optarg);
                     exit(EXIT_SUCCESS);
@@ -235,29 +190,6 @@ namespace
             }
         }
     }
-
-    void HandleTemplateChangeEvent(TTemplateMap& templates,
-                                   TDevicesConfedSchemasMap& confedSchemasMap,
-                                   const std::string& fileName,
-                                   TFilesWatcher::TEvent event)
-    {
-        if (event == TFilesWatcher::TEvent::CloseWrite) {
-            LOG(Debug) << fileName << " changed. Reloading template";
-            try {
-                auto updatedTypes = templates.UpdateTemplate(fileName);
-                for (const auto& deviceType: updatedTypes) {
-                    confedSchemasMap.InvalidateCache(deviceType);
-                }
-            } catch (const exception& e) {
-                LOG(Error) << "Failed to reload template: " << e.what();
-            }
-            return;
-        }
-        if (event == TFilesWatcher::TEvent::Delete) {
-            LOG(Debug) << fileName << " deleted";
-            confedSchemasMap.InvalidateCache(templates.DeleteTemplate(fileName));
-        }
-    }
 }
 
 int main(int argc, char* argv[])
@@ -273,20 +205,6 @@ int main(int argc, char* argv[])
 
     ParseCommadLine(argc, argv, mqttConfig, configFilename);
 
-    TSerialDeviceFactory deviceFactory;
-    RegisterProtocols(deviceFactory);
-
-    shared_ptr<Json::Value> commonDeviceSchema;
-    PTemplateMap templates;
-    std::tie(commonDeviceSchema, templates) = LoadTemplates();
-    TDevicesConfedSchemasMap confedSchemasMap(*templates, deviceFactory, *commonDeviceSchema);
-    TProtocolConfedSchemasMap protocolSchemasMap(PROTOCOL_SCHEMAS_DIR, *commonDeviceSchema);
-    auto portsSchema = WBMQTT::JSON::Parse(PORTS_JSON_SCHEMA_FULL_FILE_PATH);
-
-    TFilesWatcher watcher({TEMPLATES_DIR, USER_TEMPLATES_DIR}, [&](std::string fileName, TFilesWatcher::TEvent event) {
-        HandleTemplateChangeEvent(*templates, confedSchemasMap, fileName, event);
-    });
-
     try {
         if (mqttConfig.Id.empty())
             mqttConfig.Id = driverName;
@@ -294,73 +212,51 @@ int main(int argc, char* argv[])
         auto mqtt = WBMQTT::NewMosquittoMqttClient(mqttConfig);
 
         auto rpcServer(WBMQTT::NewMqttRpcServer(mqtt, APP_NAME));
+        auto configChangeRpcServer(WBMQTT::NewMqttRpcServer(mqtt, APP_NAME));
 
         auto groupTranslations = WBMQTT::JSON::Parse(DEVICE_GROUP_NAMES_JSON_FULL_FILE_PATH);
-        TRPCConfigHandler rpcConfigHandler(configFilename,
-                                           portsSchema,
-                                           templates,
-                                           confedSchemasMap,
-                                           protocolSchemasMap,
-                                           groupTranslations,
-                                           rpcServer);
-        TRPCTemplatesHandler rpcTemplatesHandler(USER_TEMPLATES_DIR,
-                                                 configFilename,
-                                                 templates,
-                                                 confedSchemasMap,
-                                                 groupTranslations,
-                                                 RPC_TEMPLATES_UPLOAD_REQUEST_SCHEMA_FULL_FILE_PATH,
-                                                 RPC_TEMPLATES_DELETE_REQUEST_SCHEMA_FULL_FILE_PATH);
-        RegisterTemplatesRpcHandlers(rpcTemplatesHandler, rpcServer);
 
-        PRPCConfig rpcConfig = std::make_shared<TRPCConfig>();
-        PHandlerConfig handlerConfig;
+        auto debugFromCommandLine = Debug.IsEnabled();
 
-        try {
-            handlerConfig = LoadConfig(configFilename,
-                                       deviceFactory,
-                                       *commonDeviceSchema,
-                                       *templates,
-                                       rpcConfig,
-                                       portsSchema,
-                                       protocolSchemasMap);
-        } catch (const exception& e) {
-            LOG(Error) << e.what();
-        }
+        // The driver is needed without a configuration too: config/Save can set one later
+        auto backend = WBMQTT::NewDriverBackend(mqtt);
+        auto driver = WBMQTT::NewDriver(WBMQTT::TDriverArgs{}
+                                            .SetId(driverName)
+                                            .SetBackend(backend)
+                                            .SetUseStorage(true)
+                                            .SetReownUnknownDevices(true)
+                                            .SetStoragePath(LIBWBMQTT_DB_FULL_FILE_PATH));
 
-        PMQTTSerialDriver serialDriver;
-        TRPCDeviceParametersCache parametersCache;
+        driver->StartLoop();
+        WBMQTT::SignalHandling::OnSignals({SIGINT, SIGTERM}, [=] {
+            driver->StopLoop();
+            driver->Close();
+        });
 
-        if (handlerConfig) {
-            if (handlerConfig->Debug) {
-                Debug.SetEnabled(true);
-            }
+        driver->WaitForReady();
+        TSerialDriverCore serialDriverCore(driver,
+                                           TSerialDriverCoreFiles{configFilename,
+                                                                  TEMPLATES_DIR,
+                                                                  USER_TEMPLATES_DIR,
+                                                                  TEMPLATES_JSON_SCHEMA_FULL_FILE_PATH,
+                                                                  CONFED_COMMON_JSON_SCHEMA_FULL_FILE_PATH,
+                                                                  PORTS_JSON_SCHEMA_FULL_FILE_PATH,
+                                                                  PROTOCOL_SCHEMAS_DIR},
+                                           debugFromCommandLine);
+        TSerialClientTaskRunner serialClientTaskRunner(serialDriverCore);
 
-            auto backend = WBMQTT::NewDriverBackend(mqtt);
-            auto driver = WBMQTT::NewDriver(WBMQTT::TDriverArgs{}
-                                                .SetId(driverName)
-                                                .SetBackend(backend)
-                                                .SetUseStorage(true)
-                                                .SetReownUnknownDevices(true)
-                                                .SetStoragePath(LIBWBMQTT_DB_FULL_FILE_PATH));
+        TRPCConfigHandler rpcConfigHandler(groupTranslations, serialDriverCore, rpcServer);
+        TRPCConfigChangeHandler rpcConfigChangeHandler(groupTranslations,
+                                                       RPC_TEMPLATES_UPLOAD_REQUEST_SCHEMA_FULL_FILE_PATH,
+                                                       RPC_TEMPLATES_DELETE_REQUEST_SCHEMA_FULL_FILE_PATH,
+                                                       serialDriverCore);
+        RegisterConfigChangeRpcHandlers(rpcConfigChangeHandler, configChangeRpcServer);
 
-            driver->StartLoop();
-            WBMQTT::SignalHandling::OnSignals({SIGINT, SIGTERM}, [=] {
-                driver->StopLoop();
-                driver->Close();
-            });
-
-            driver->WaitForReady();
-            serialDriver = make_shared<TMQTTSerialDriver>(driver, handlerConfig);
-            parametersCache.RegisterCallbacks(handlerConfig);
-        }
-
-        TSerialClientTaskRunner serialClientTaskRunner(serialDriver);
         auto rpcPortHandler = std::make_shared<TRPCPortHandler>(RPC_PORT_LOAD_REQUEST_SCHEMA_FULL_FILE_PATH,
                                                                 RPC_PORT_SETUP_REQUEST_SCHEMA_FULL_FILE_PATH,
                                                                 RPC_PORT_SCAN_REQUEST_SCHEMA_FULL_FILE_PATH,
-                                                                rpcConfig,
+                                                                serialDriverCore,
                                                                 serialClientTaskRunner,
-                                                                parametersCache,
                                                                 rpcServer);
         auto rpcDeviceHandler =
             std::make_shared<TRPCDeviceHandler>(configFilename,
@@ -369,10 +265,9 @@ int main(int argc, char* argv[])
                                                 RPC_DEVICE_SET_REQUEST_SCHEMA_FULL_FILE_PATH,
                                                 RPC_DEVICE_PROBE_REQUEST_SCHEMA_FULL_FILE_PATH,
                                                 RPC_DEVICE_SET_POLL_REQUEST_SCHEMA_FULL_FILE_PATH,
-                                                deviceFactory,
-                                                templates,
+                                                serialDriverCore.GetDeviceFactory(),
+                                                serialDriverCore.GetTemplates(),
                                                 serialClientTaskRunner,
-                                                parametersCache,
                                                 rpcServer);
 
         // Register separate RPC server for non-blocking firmware update tasks
@@ -380,20 +275,16 @@ int main(int argc, char* argv[])
         auto rpcFwUpdateHandler =
             std::make_shared<TRPCFwUpdateHandler>(serialClientTaskRunner, fwUpdateRpcServer, mqtt);
 
-        if (serialDriver) {
-            serialDriver->Start();
-        } else {
-            mqtt->Start();
-        }
+        serialDriverCore.Start();
         rpcServer->Start();
+        configChangeRpcServer->Start();
 
-        WBMQTT::SignalHandling::OnSignals({SIGINT, SIGTERM}, [=] {
+        WBMQTT::SignalHandling::OnSignals({SIGINT, SIGTERM}, [&] {
             rpcServer->Stop();
-            if (serialDriver) {
-                serialDriver->Stop();
-            } else {
-                mqtt->Stop();
-            }
+            fwUpdateRpcServer->Stop();
+            serialDriverCore.Stop();
+            configChangeRpcServer->Stop();
+            rpcFwUpdateHandler->Stop();
         });
         WBMQTT::SignalHandling::SetOnTimeout(SERIAL_DRIVER_STOP_TIMEOUT_S, [&] {
             LOG(Error) << "Driver takes too long to stop. Exiting.";

@@ -14,6 +14,13 @@ public:
         UNSUPPORTED
     };
 
+    enum class TContinuousReadState
+    {
+        DISABLED,
+        ENABLED,
+        UNSUPPORTED
+    };
+
     void EnqueueCoilReadResponse(uint8_t exception = 0);
     void EnqueueCoilOneByOneReadResponse(uint8_t exception = 0);
 
@@ -60,6 +67,9 @@ public:
     void EnqueueHoldingWriteU16ResponseWithOffsetWriteOptions(uint8_t exception = 0);
     void EnqueueHoldingReadU16ResponseWithOffsetWriteOptions(uint8_t exception = 0);
 
+    void EnqueueInputReadU16ResponseWithWriteRegType(uint8_t exception = 0);
+    void EnqueueHoldingWriteU16ResponseWithWriteRegType(uint8_t exception = 0);
+
     void EnqueueCoilWriteMultipleResponse(uint8_t exception = 0);
     void EnqueueHoldingWriteS64Response(uint8_t exception = 0);
 
@@ -97,7 +107,7 @@ public:
 
     /*--------------------------------------*/
 
-    void EnqueueContinuousReadEnableResponse(bool ok = true);
+    void EnqueueContinuousReadEnableResponse(TContinuousReadState state = TContinuousReadState::DISABLED);
     void EnqueueContinuousReadHoldingResponse(bool separated = true, bool unsupported = false);
     void EnqueueContinuousReadCoilResponse(bool separated = true);
 

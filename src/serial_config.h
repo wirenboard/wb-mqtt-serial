@@ -13,7 +13,6 @@
 
 #include "confed_protocol_schemas_map.h"
 #include "port/feature_port.h"
-#include "rpc/rpc_config.h"
 #include "serial_device.h"
 #include "templates_map.h"
 
@@ -58,10 +57,6 @@ public:
 
 Json::Value LoadConfigTemplatesSchema(const std::string& templateSchemaFileName, const Json::Value& commonDeviceSchema);
 void AddRegisterType(Json::Value& configSchema, const std::string& registerType);
-
-typedef std::function<PFeaturePort(const Json::Value& config, PRPCConfig rpcConfig)> TPortFactoryFn;
-
-PFeaturePort DefaultPortFactory(const Json::Value& port_data, PRPCConfig rpcConfig);
 
 class IRegisterAddressFactory
 {
@@ -245,10 +240,28 @@ PHandlerConfig LoadConfig(const std::string& configFileName,
                           TSerialDeviceFactory& deviceFactory,
                           const Json::Value& commonDeviceSchema,
                           TTemplateMap& templates,
-                          PRPCConfig rpcConfig,
                           const Json::Value& portsSchema,
                           TProtocolConfedSchemasMap& protocolSchemas,
-                          TPortFactoryFn portFactory = DefaultPortFactory);
+                          TFeaturePortFactoryFn portFactory = DefaultPortFactory);
+
+//! What LoadConfigJson makes the polling configuration with, besides the templates
+struct TConfigLoadParams
+{
+    TSerialDeviceFactory& DeviceFactory;
+    const Json::Value& CommonDeviceSchema;
+    const Json::Value& PortsSchema;
+    TProtocolConfedSchemasMap& ProtocolSchemas;
+    TFeaturePortFactoryFn PortFactory;
+};
+
+//! Makes the polling configuration from a configuration JSON with the checks of LoadConfig for a file
+PHandlerConfig LoadConfigJson(const Json::Value& config, const TConfigLoadParams& params, TTemplateMap& templates);
+
+//! The text of a configuration file
+std::string SerializeConfig(const Json::Value& config);
+
+//! The file has either the old or the new content
+void WriteConfigFile(const std::string& path, const Json::Value& config);
 
 bool IsSubdeviceChannel(const Json::Value& channelSchema);
 void FixChannelEnum(Json::Value& channel);

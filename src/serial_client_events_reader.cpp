@@ -4,6 +4,8 @@
 #include "serial_device.h"
 
 #include <string.h>
+#include <tuple>
+#include <vector>
 
 using namespace std::chrono;
 
@@ -13,6 +15,8 @@ namespace
 {
     const auto DEFAULT_SPORAIC_ONLY_READ_RATE_LIMIT = std::chrono::milliseconds(500);
     const size_t MAX_CONSECUTIVE_EVENT_READS_PER_SLAVE = 5;
+    const auto ENABLE_EVENTS_RETRY_INITIAL_INTERVAL = std::chrono::seconds(10);
+    const auto ENABLE_EVENTS_RETRY_MAX_INTERVAL = std::chrono::minutes(30);
 
     std::string EventTypeToString(uint8_t eventType)
     {
@@ -94,7 +98,8 @@ namespace
         auto regIt = regs.cbegin();
         while (regIt != regs.cend()) {
             uint8_t slaveId = regIt->SlaveId;
-            LOG(Warn) << "Disable unexpected events from " << MakeDeviceDescriptionString(slaveId);
+            LOG(Warn) << port.GetDescription() << " " << MakeDeviceDescriptionString(slaveId)
+                      << ": Disable unexpected events";
             ModbusExt::TEventsEnabler enabler(slaveId, port, *traits, [](uint8_t, uint16_t, bool) {});
             for (; regIt != regs.cend() && slaveId == regIt->SlaveId; ++regIt) {
                 enabler.AddRegister(regIt->Addr,
@@ -104,9 +109,11 @@ namespace
             try {
                 enabler.SendRequests();
             } catch (const Modbus::TErrorBase& ex) {
-                LOG(Warn) << "Failed to disable unexpected events: " << ex.what();
+                LOG(Warn) << port.GetDescription() << " " << MakeDeviceDescriptionString(slaveId)
+                          << ": Failed to disable unexpected events: " << ex.what();
             } catch (const TSerialDeviceException& ex) {
-                LOG(Warn) << "Failed to disable unexpected events: " << ex.what();
+                LOG(Warn) << port.GetDescription() << " " << MakeDeviceDescriptionString(slaveId)
+                          << ": Failed to disable unexpected events: " << ex.what();
             }
         }
     }
@@ -211,17 +218,20 @@ public:
     }
 };
 
-TSerialClientEventsReader::TSerialClientEventsReader(size_t maxReadErrors)
+TSerialClientEventsReader::TSerialClientEventsReader(size_t maxReadErrors, util::TGetNowFn nowFn)
     : StartSlaveId(0),
       ConsecutiveReadsFromSameSlave(0),
       ReadErrors(0),
       MaxReadErrors(maxReadErrors),
-      ClearErrorsOnSuccessfulRead(false)
+      ClearErrorsOnSuccessfulRead(false),
+      NowFn(nowFn)
 {}
 
-void TSerialClientEventsReader::ReadEventsFailed(const std::string& errorMessage, TRegisterCallback registerCallback)
+void TSerialClientEventsReader::ReadEventsFailed(TFeaturePort& port,
+                                                 const std::string& errorMessage,
+                                                 TRegisterCallback registerCallback)
 {
-    LOG(Warn) << "Reading events failed: " << errorMessage;
+    LOG(Warn) << port.GetDescription() << ": Reading events failed: " << errorMessage;
     ++ReadErrors;
     if (ReadErrors > MaxReadErrors) {
         SetReadErrors(registerCallback);
@@ -275,24 +285,33 @@ void TSerialClientEventsReader::ReadEvents(TFeaturePort& port,
                 StartSlaveId = slaveId;
             }
         } catch (const TSerialDeviceException& ex) {
-            ReadEventsFailed(ex.what(), registerCallback);
+            ReadEventsFailed(port, ex.what(), registerCallback);
         } catch (const Modbus::TErrorBase& ex) {
-            ReadEventsFailed(ex.what(), registerCallback);
+            ReadEventsFailed(port, ex.what(), registerCallback);
         }
     }
     DisableEventsFromRegs(port, visitor.GetRegsToDisable());
 }
 
-void TSerialClientEventsReader::EnableEvents(PSerialDevice device, TFeaturePort& port)
+void TSerialClientEventsReader::EnableEvents(PSerialDevice device, TFeaturePort& port, bool deviceWasDisconnected)
 {
     auto modbusDevice = ToModbusDevice(device.get());
     if (!modbusDevice) {
         return;
     }
+    if (!deviceWasDisconnected) {
+        auto retry = EnableEventsRetries.find(modbusDevice->SlaveId);
+        if (retry == EnableEventsRetries.end() || NowFn() < retry->second.Time) {
+            return;
+        }
+    }
+    if (device->DeviceConfig()->DisableFastModbus) {
+        return;
+    }
     if (!port.SupportsFastModbus()) {
         LOG(Info) << port.GetDescription() << ". Skip enabling events for "
                   << MakeDeviceDescriptionString(static_cast<uint8_t>(modbusDevice->SlaveId))
-                  << " because Fast Modbus is not supported by gateway";
+                  << " because Fast Modbus is not available on the port";
         return;
     }
     uint8_t slaveId = static_cast<uint8_t>(modbusDevice->SlaveId);
@@ -303,16 +322,13 @@ void TSerialClientEventsReader::EnableEvents(PSerialDevice device, TFeaturePort&
     } else {
         traits = std::make_unique<Modbus::TModbusRTUTraits>();
     }
-    ModbusExt::TEventsEnabler ev(slaveId,
-                                 port,
-                                 *traits,
-                                 std::bind(&TSerialClientEventsReader::OnEnabledEvent,
-                                           this,
-                                           slaveId,
-                                           std::placeholders::_1,
-                                           std::placeholders::_2,
-                                           std::placeholders::_3),
-                                 ModbusExt::TEventsEnabler::DISABLE_EVENTS_IN_HOLES);
+    std::vector<std::tuple<uint8_t, uint16_t, bool>> enableResults;
+    ModbusExt::TEventsEnabler ev(
+        slaveId,
+        port,
+        *traits,
+        [&enableResults](uint8_t type, uint16_t addr, bool res) { enableResults.emplace_back(type, addr, res); },
+        ModbusExt::TEventsEnabler::DISABLE_EVENTS_IN_HOLES);
 
     try {
         for (const auto& regArray: Regs) {
@@ -327,15 +343,53 @@ void TSerialClientEventsReader::EnableEvents(PSerialDevice device, TFeaturePort&
             ev.AddRegister(0, ModbusExt::TEventType::REBOOT, ModbusExt::TEventPriority::DISABLE);
             LOG(Debug) << "Try to enable events for " << MakeDeviceDescriptionString(slaveId);
             ev.SendRequests();
+            device->SetTransferResult(true);
+            for (const auto& [type, addr, res]: enableResults) {
+                OnEnabledEvent(slaveId, type, addr, res);
+            }
             EnableSporadicOnlyDevicePolling(device);
         }
+        EnableEventsRetries.erase(modbusDevice->SlaveId);
     } catch (const Modbus::TModbusExceptionError& e) {
-        LOG(Warn) << "Failed to enable events for " << MakeDeviceDescriptionString(slaveId) << ": " << e.what();
-    } catch (const TResponseTimeoutException& e) {
-        LOG(Warn) << "Failed to enable events for " << MakeDeviceDescriptionString(slaveId) << ": " << e.what();
+        auto code = e.GetExceptionCode();
+        // Other codes can come from a gateway or a busy device
+        if (code == Modbus::ILLEGAL_FUNCTION || code == Modbus::ILLEGAL_DATA_ADDRESS ||
+            code == Modbus::ILLEGAL_DATA_VALUE)
+        {
+            LOG(Warn) << port.GetDescription() << " " << MakeDeviceDescriptionString(slaveId)
+                      << ": Failed to enable events: " << e.what();
+            device->SetTransferResult(true);
+            EnableEventsRetries.erase(modbusDevice->SlaveId);
+        } else {
+            EnableEventsFailed(port,
+                               EnableEventsRetries[modbusDevice->SlaveId],
+                               deviceWasDisconnected,
+                               slaveId,
+                               e.what());
+        }
     } catch (const Modbus::TErrorBase& e) {
-        throw TSerialDeviceTransientErrorException(std::string("Failed to enable events: ") + e.what());
+        EnableEventsFailed(port, EnableEventsRetries[modbusDevice->SlaveId], deviceWasDisconnected, slaveId, e.what());
+    } catch (const TSerialDeviceException& e) {
+        EnableEventsFailed(port, EnableEventsRetries[modbusDevice->SlaveId], deviceWasDisconnected, slaveId, e.what());
     }
+}
+
+void TSerialClientEventsReader::EnableEventsFailed(TFeaturePort& port,
+                                                   TEnableEventsRetry& retry,
+                                                   bool deviceWasDisconnected,
+                                                   uint8_t slaveId,
+                                                   const std::string& errorMessage)
+{
+    LOG(Warn) << port.GetDescription() << " " << MakeDeviceDescriptionString(slaveId)
+              << ": Failed to enable events: " << errorMessage;
+    if (deviceWasDisconnected) {
+        retry.Interval = std::chrono::milliseconds::zero();
+    } else if (retry.Interval == std::chrono::milliseconds::zero()) {
+        retry.Interval = ENABLE_EVENTS_RETRY_INITIAL_INTERVAL;
+    } else {
+        retry.Interval = std::min<std::chrono::milliseconds>(retry.Interval * 2, ENABLE_EVENTS_RETRY_MAX_INTERVAL);
+    }
+    retry.Time = NowFn() + retry.Interval;
 }
 
 void TSerialClientEventsReader::OnEnabledEvent(uint8_t slaveId, uint8_t type, uint16_t addr, bool res)
@@ -366,6 +420,13 @@ void TSerialClientEventsReader::OnEnabledEvent(uint8_t slaveId, uint8_t type, ui
 void TSerialClientEventsReader::SetDevices(const std::list<PSerialDevice>& devices)
 {
     for (const auto& dev: devices) {
+        dev->AddOnConnectionStateChangedCallback(
+            [this](PSerialDevice device) { OnDeviceConnectionStateChanged(device); });
+        // Registers of a device with disable_fast_modbus are not registered, so events left enabled on it
+        // since the previous start are disabled as unexpected
+        if (dev->DeviceConfig()->DisableFastModbus) {
+            continue;
+        }
         for (const auto& reg: dev->GetRegisters()) {
             if (reg->GetConfig()->SporadicMode != TRegisterConfig::TSporadicMode::DISABLED) {
                 auto dev = ToModbusDevice(reg->Device().get());
@@ -378,8 +439,6 @@ void TSerialClientEventsReader::SetDevices(const std::list<PSerialDevice>& devic
                 }
             }
         }
-        dev->AddOnConnectionStateChangedCallback(
-            [this](PSerialDevice device) { OnDeviceConnectionStateChanged(device); });
     }
 }
 
@@ -389,6 +448,7 @@ void TSerialClientEventsReader::OnDeviceConnectionStateChanged(PSerialDevice dev
         auto dev = ToModbusDevice(device.get());
         if (dev != nullptr) {
             DevicesWithEnabledEvents.erase(dev->SlaveId);
+            EnableEventsRetries.erase(dev->SlaveId);
         }
     }
 }

@@ -1876,6 +1876,49 @@ void TModbusExpectations::EnqueueHoldingReadU16ResponseWithOffsetWriteOptions(ui
         __func__);
 }
 
+void TModbusExpectations::EnqueueInputReadU16ResponseWithWriteRegType(uint8_t exception)
+{
+    Expector()->Expect(
+        WrapPDU({
+            0x04, // function code
+            0x00, // starting address Hi
+            130,  // starting address Lo
+            0x00, // quantity Hi
+            0x01, // quantity Lo
+        }),
+        WrapPDU(exception == 0 ? std::vector<int>{
+                                     0x04, // function code
+                                     0x02, // byte count
+                                     0x00, // data Hi
+                                     0x15  // data Lo
+                                 }
+                               : std::vector<int>{0x84, // function code + 80
+                                                  exception}),
+        __func__);
+}
+
+void TModbusExpectations::EnqueueHoldingWriteU16ResponseWithWriteRegType(uint8_t exception)
+{
+    Expector()->Expect(
+        WrapPDU({
+            0x06, // function code
+            0x00, // starting address Hi
+            135,  // starting address Lo
+            0x11, // value Hi
+            0x9C, // value Lo
+        }),
+        WrapPDU(exception == 0 ? std::vector<int>{
+                                     0x06, // function code
+                                     0x00, // starting address Hi
+                                     135,  // starting address Lo
+                                     0x11, // value Hi
+                                     0x9C, // value Lo
+                                 }
+                               : std::vector<int>{0x86, // function code + 80
+                                                  exception}),
+        __func__);
+}
+
 // write 2 coils
 void TModbusExpectations::EnqueueCoilWriteMultipleResponse(uint8_t exception)
 {
@@ -2687,21 +2730,28 @@ void TModbusExpectations::EnqueueHoldingSeparateReadResponse(uint8_t exception)
         __func__);
 }
 
-void TModbusExpectations::EnqueueContinuousReadEnableResponse(bool ok)
+void TModbusExpectations::EnqueueContinuousReadEnableResponse(TContinuousReadState state)
 {
-    if (!ok) {
-        Expector()->Expect(WrapPDU({
-                               0x06, // function code
-                               0x00, // starting address Hi
-                               0x72, // starting address Lo (114)
-                               0x00, // value Hi
-                               0x01, // value Lo
-                           }),
-                           WrapPDU({
-                               0x86, // function code + 80
-                               0x02, // illegal data address
-                           }),
-                           __func__);
+    Expector()->Expect(WrapPDU({
+                           0x03, // function code
+                           0x00, // starting address Hi
+                           0x72, // starting address Lo (114)
+                           0x00, // quantity Hi
+                           0x01, // quantity Lo
+                       }),
+                       state == TContinuousReadState::UNSUPPORTED
+                           ? WrapPDU({
+                                 0x83, // function code + 80
+                                 0x02, // illegal data address
+                             })
+                           : WrapPDU({
+                                 0x03,                                                                  // function code
+                                 0x02,                                                                  // byte count
+                                 0x00,                                                                  // data Hi
+                                 static_cast<int>(state == TContinuousReadState::ENABLED ? 0x01 : 0x00) // data Lo
+                             }),
+                       __func__);
+    if (state != TContinuousReadState::DISABLED) {
         return;
     }
     Expector()->Expect(WrapPDU({

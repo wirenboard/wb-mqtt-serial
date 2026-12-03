@@ -37,6 +37,16 @@ namespace
     }
 };
 
+void ISerialClientTask::Cancel()
+{
+    Cancelled = true;
+}
+
+bool ISerialClientTask::IsCancelled() const
+{
+    return Cancelled;
+}
+
 TSerialClient::TSerialClient(PFeaturePort port,
                              const TPortOpenCloseLogic::TSettings& openCloseSettings,
                              util::TGetNowFn nowFn,
@@ -71,10 +81,12 @@ void TSerialClient::AddDevice(PSerialDevice device)
 
 void TSerialClient::Activate()
 {
+    std::lock_guard<std::mutex> lock(RegReaderMutex);
     if (!RegReader) {
         RegReader = std::make_unique<TSerialClientRegisterAndEventsReader>(Devices,
                                                                            GetReadEventsPeriod(*Port),
                                                                            NowFn,
+                                                                           std::chrono::system_clock::now,
                                                                            LowPriorityRateLimit);
         LastAccessedDevice = std::make_unique<TSerialClientDeviceAccessHandler>(RegReader->GetEventsReader());
     }
@@ -95,16 +107,29 @@ void TSerialClient::WaitForPollAndFlush(steady_clock::time_point currentTime, st
     {
         std::unique_lock<std::mutex> lock(TasksMutex);
 
-        while (TasksCv.wait_until(lock, waitUntil, [this]() { return !Tasks.empty(); })) {
-            std::vector<PSerialClientTask> tasks;
-            Tasks.swap(tasks);
-            lock.unlock();
-            for (auto& task: tasks) {
+        while (TasksCv.wait_until(lock, waitUntil, [this]() { return !Tasks.empty() || (StopRequested && !Stopped); }))
+        {
+            // One by one, so RequestStop cancels every task which has not started
+            while (!Tasks.empty()) {
+                auto task = Tasks.front();
+                Tasks.pop_front();
+                lock.unlock();
                 if (task->Run(Port, *LastAccessedDevice, Devices) == ISerialClientTask::TRunResult::RETRY) {
                     retryTasks.push_back(task);
                 }
+                // The events are read between the tasks, a task can open a closed port
+                if (Port->IsOpen() && !IsStopRequested()) {
+                    RegReader->ReadEventsIfDue(
+                        *Port,
+                        [this](PRegister reg) { ProcessPolledRegister(reg); },
+                        *LastAccessedDevice);
+                }
+                lock.lock();
             }
-            lock.lock();
+            if (StopRequested) {
+                Stopped = true;
+                StoppedCv.notify_all();
+            }
         }
     }
     for (auto& task: retryTasks) {
@@ -128,6 +153,11 @@ void TSerialClient::ProcessPolledRegister(PRegister reg)
 void TSerialClient::Cycle()
 {
     Activate();
+    if (IsStopRequested()) {
+        auto currentTime = NowFn();
+        WaitForPollAndFlush(currentTime, currentTime + CLOSED_PORT_CYCLE_TIME);
+        return;
+    }
 
     try {
         OpenCloseLogic.OpenIfAllowed(Port);
@@ -148,12 +178,19 @@ void TSerialClient::ClosedPortCycle()
     auto currentTime = NowFn();
     auto waitUntil = currentTime + CLOSED_PORT_CYCLE_TIME;
     WaitForPollAndFlush(currentTime, waitUntil);
+    if (IsStopRequested()) {
+        return;
+    }
 
     RegReader->ClosedPortCycle(waitUntil, [this](PRegister reg) { ProcessPolledRegister(reg); });
 }
 
 void TSerialClient::SetTextValue(PRegister reg, const std::string& value)
 {
+    if (IsStopRequested()) {
+        LOG(Debug) << reg->ToString() << " write is dropped, the client is stopped";
+        return;
+    }
     auto handler = GetHandler(reg);
     handler->SetTextValue(value);
     auto serialClientTask =
@@ -186,6 +223,9 @@ void TSerialClient::OpenPortCycle()
     // Limit waiting time to be responsive
     waitUntil = std::min(waitUntil, currentTime + MAX_POLL_TIME);
     WaitForPollAndFlush(currentTime, waitUntil);
+    if (IsStopRequested()) {
+        return;
+    }
 
     auto device =
         RegReader->OpenPortCycle(*Port, [this](PRegister reg) { ProcessPolledRegister(reg); }, *LastAccessedDevice);
@@ -209,32 +249,79 @@ void TSerialClient::AddTask(PSerialClientTask task)
 {
     {
         std::unique_lock<std::mutex> lock(TasksMutex);
+        if (StopRequested) {
+            task->Cancel();
+        }
         Tasks.push_back(task);
     }
     TasksCv.notify_all();
 }
 
+void TSerialClient::RequestStop()
+{
+    {
+        std::unique_lock<std::mutex> lock(TasksMutex);
+        StopRequested = true;
+        for (const auto& task: Tasks) {
+            task->Cancel();
+        }
+    }
+    TasksCv.notify_all();
+}
+
+bool TSerialClient::WaitStopped(std::chrono::steady_clock::time_point deadline)
+{
+    std::unique_lock<std::mutex> lock(TasksMutex);
+    return StoppedCv.wait_until(lock, deadline, [this]() { return Stopped; });
+}
+
+void TSerialClient::Resume()
+{
+    {
+        std::unique_lock<std::mutex> lock(TasksMutex);
+        StopRequested = false;
+        Stopped = false;
+    }
+    TasksCv.notify_all();
+}
+
+bool TSerialClient::IsStopRequested()
+{
+    std::unique_lock<std::mutex> lock(TasksMutex);
+    return StopRequested;
+}
+
 void TSerialClient::SuspendPoll(PSerialDevice device, std::chrono::steady_clock::time_point currentTime)
 {
+    std::lock_guard<std::mutex> lock(RegReaderMutex);
+    if (!RegReader) {
+        throw std::runtime_error("the polling is not started");
+    }
     RegReader->SuspendPoll(device, currentTime);
 }
 
 void TSerialClient::ResumePoll(PSerialDevice device)
 {
+    std::lock_guard<std::mutex> lock(RegReaderMutex);
+    if (!RegReader) {
+        throw std::runtime_error("the polling is not started");
+    }
     RegReader->ResumePoll(device);
 }
 
 TSerialClientRegisterAndEventsReader::TSerialClientRegisterAndEventsReader(const std::list<PSerialDevice>& devices,
                                                                            std::chrono::milliseconds readEventsPeriod,
                                                                            util::TGetNowFn nowFn,
+                                                                           util::TGetSystemTimeFn systemTimeFn,
                                                                            size_t lowPriorityRateLimit)
-    : EventsReader(std::make_shared<TSerialClientEventsReader>(MAX_EVENT_READ_ERRORS)),
+    : EventsReader(std::make_shared<TSerialClientEventsReader>(MAX_EVENT_READ_ERRORS, nowFn)),
       RegisterPoller(lowPriorityRateLimit),
       TimeBalancer(BALANCING_THRESHOLD),
       ReadEventsPeriod(readEventsPeriod),
       SpentTime(nowFn),
       LastCycleWasTooSmallToPoll(false),
-      NowFn(nowFn)
+      NowFn(nowFn),
+      SystemTimeFn(systemTimeFn)
 {
     auto currentTime = NowFn();
     RegisterPoller.SetDevices(devices, currentTime);
@@ -284,15 +371,7 @@ PSerialDevice TSerialClientRegisterAndEventsReader::OpenPortCycle(TFeaturePort& 
     }
 
     if (handler.TaskType == TClientTaskType::EVENTS) {
-        if (EventsReader && EventsReader->HasDevicesWithEnabledEvents()) {
-            lastAccessedDevice.PrepareToAccess(port, nullptr);
-            EventsReader->ReadEvents(port, MAX_POLL_TIME, regCallback, NowFn);
-            TimeBalancer.UpdateSelectionTime(ceil<milliseconds>(SpentTime.GetSpentTime()), TPriority::High);
-            TimeBalancer.AddEntry(TClientTaskType::EVENTS,
-                                  SpentTime.GetStartTime() + ReadEventsPeriod,
-                                  TPriority::High);
-        }
-        SpentTime.Start();
+        ReadEvents(port, regCallback, lastAccessedDevice);
 
         // TODO: Need to notify port open/close logic about errors
         return nullptr;
@@ -311,7 +390,8 @@ PSerialDevice TSerialClientRegisterAndEventsReader::OpenPortCycle(TFeaturePort& 
                                             std::min(handler.PollLimit, MAX_POLL_TIME),
                                             readAtLeastOneRegister,
                                             lastAccessedDevice,
-                                            regCallback);
+                                            regCallback,
+                                            SystemTimeFn);
 
     TimeBalancer.AddEntry(TClientTaskType::POLLING, res.Deadline, TPriority::Low);
     if (res.NotEnoughTime) {
@@ -321,12 +401,45 @@ PSerialDevice TSerialClientRegisterAndEventsReader::OpenPortCycle(TFeaturePort& 
         TimeBalancer.UpdateSelectionTime(ceil<milliseconds>(SpentTime.GetSpentTime()), TPriority::Low);
     }
 
-    if (EventsReader->HasDevicesWithEnabledEvents() && !TimeBalancer.Contains(TClientTaskType::EVENTS)) {
-        TimeBalancer.AddEntry(TClientTaskType::EVENTS, SpentTime.GetStartTime() + ReadEventsPeriod, TPriority::High);
-    }
+    ScheduleEventsIfMissing(SpentTime.GetStartTime());
 
     SpentTime.Start();
     return res.Device;
+}
+
+void TSerialClientRegisterAndEventsReader::ReadEventsIfDue(TFeaturePort& port,
+                                                           TRegisterCallback regCallback,
+                                                           TSerialClientDeviceAccessHandler& lastAccessedDevice)
+{
+    auto currentTime = NowFn();
+    // The events can be enabled after the last cycle
+    ScheduleEventsIfMissing(currentTime);
+    // The events are the only high priority entry
+    if (TimeBalancer.GetHighPriorityDeadline() <= currentTime) {
+        TimeBalancer.Remove(TClientTaskType::EVENTS);
+        SpentTime.Start();
+        ReadEvents(port, regCallback, lastAccessedDevice);
+    }
+}
+
+void TSerialClientRegisterAndEventsReader::ReadEvents(TFeaturePort& port,
+                                                      TRegisterCallback regCallback,
+                                                      TSerialClientDeviceAccessHandler& lastAccessedDevice)
+{
+    if (EventsReader && EventsReader->HasDevicesWithEnabledEvents()) {
+        lastAccessedDevice.PrepareToAccess(port, nullptr);
+        EventsReader->ReadEvents(port, MAX_POLL_TIME, regCallback, NowFn);
+        TimeBalancer.UpdateSelectionTime(ceil<milliseconds>(SpentTime.GetSpentTime()), TPriority::High);
+        TimeBalancer.AddEntry(TClientTaskType::EVENTS, SpentTime.GetStartTime() + ReadEventsPeriod, TPriority::High);
+    }
+    SpentTime.Start();
+}
+
+void TSerialClientRegisterAndEventsReader::ScheduleEventsIfMissing(std::chrono::steady_clock::time_point periodStart)
+{
+    if (EventsReader->HasDevicesWithEnabledEvents() && !TimeBalancer.Contains(TClientTaskType::EVENTS)) {
+        TimeBalancer.AddEntry(TClientTaskType::EVENTS, periodStart + ReadEventsPeriod, TPriority::High);
+    }
 }
 
 std::chrono::steady_clock::time_point TSerialClientRegisterAndEventsReader::GetDeadline(

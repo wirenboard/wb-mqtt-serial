@@ -1,0 +1,404 @@
+{
+    "device_type": "owen-smi2-m",
+    "group": "g-control-panel",
+    "device": {
+        "name": "OWEN SMI2-M",
+        "id": "owen_smi2_m",
+        "groups": [
+            {
+                "id": "g_display",
+                "order": 1
+            },
+            {
+                "id": "g_safety",
+                "order": 2
+            },
+            {
+                "id": "g_general",
+                "order": 3
+            },
+            {
+                "id": "g_indication",
+                "order": 4
+            }
+        ],
+        "setup": [
+            {
+                "title": "Arm save-to-flash edge detector",
+                "address": 5000,
+                "value": 0
+            }
+        ],
+        "parameters": [
+            {
+                "id": "data_type",
+                "description": "data_type_description",
+                "address": 4107,
+                "enum": [0, 4, 5],
+                "enum_titles": ["INT", "REAL", "STRING"],
+                "default": 0,
+                "group": "g_display",
+                "order": 1
+            },
+            {
+                "id": "slope_coefficient",
+                "description": "slope_coefficient_description",
+                "address": 4111,
+                "format": "float",
+                "word_order": "little_endian",
+                "default": 1,
+                "min": -999,
+                "max": 9999,
+                "condition": "data_type!=5",
+                "group": "g_display",
+                "order": 2
+            },
+            {
+                "id": "offset_coefficient",
+                "description": "offset_coefficient_description",
+                "address": 4109,
+                "format": "float",
+                "word_order": "little_endian",
+                "default": 0,
+                "min": -999,
+                "max": 9999,
+                "condition": "data_type!=5",
+                "group": "g_display",
+                "order": 3
+            },
+            {
+                "id": "string_length",
+                "description": "string_length_description",
+                "address": 4249,
+                "default": 4,
+                "min": 4,
+                "max": 32,
+                "condition": "data_type==5",
+                "group": "g_display",
+                "order": 4
+            },
+            {
+                "id": "logic_enabled",
+                "description": "logic_enabled_description",
+                "address": 4300,
+                "enum": [0, 1],
+                "enum_titles": ["logic_enabled_enum_0", "logic_enabled_enum_1"],
+                "default": 0,
+                "group": "g_display",
+                "order": 5
+            },
+            {
+                "id": "safe_state_timeout",
+                "description": "safe_state_timeout_description",
+                "address": 4062,
+                "default": 0,
+                "min": 0,
+                "max": 60,
+                "group": "g_safety",
+                "order": 1
+            },
+            {
+                "id": "safe_state_color",
+                "address": 4065,
+                "enum": [0, 1, 2],
+                "enum_titles": ["safe_state_color_enum_0", "safe_state_color_enum_1", "safe_state_color_enum_2"],
+                "default": 0,
+                "group": "g_safety",
+                "order": 3
+            },
+            {
+                "id": "safe_state_blink",
+                "address": 4066,
+                "enum": [0, 1],
+                "enum_titles": ["safe_state_blink_enum_0", "safe_state_blink_enum_1"],
+                "default": 0,
+                "group": "g_safety",
+                "order": 4
+            },
+            {
+                "id": "modbus_address",
+                "description": "modbus_address_description",
+                "address": 527,
+                "min": 1,
+                "max": 247,
+                "group": "g_general",
+                "order": 1
+            },
+            {
+                "id": "baud_rate",
+                "address": 521,
+                "enum": [3, 4, 5, 6, 7, 8, 9, 10],
+                "enum_titles": ["2400", "4800", "9600", "14400", "19200", "38400", "57600", "115200"],
+                "group": "g_general",
+                "order": 2
+            },
+            {
+                "id": "parity",
+                "address": 524,
+                "enum": [0, 1, 2],
+                "enum_titles": ["N", "E", "O"],
+                "group": "g_general",
+                "order": 3
+            },
+            {
+                "id": "stop_bits",
+                "address": 523,
+                "enum": [0, 1],
+                "enum_titles": ["1", "2"],
+                "group": "g_general",
+                "order": 4
+            }
+        ],
+        "channels": [
+            {
+                "name": "value_int",
+                "address": 4200,
+                "format": "s16",
+                "min": -32768,
+                "max": 32767,
+                "condition": "data_type==0",
+                "group": "g_indication"
+            },
+            {
+                "name": "value_real",
+                "address": 4206,
+                "format": "float",
+                "word_order": "little_endian",
+                "condition": "data_type==4",
+                "group": "g_indication"
+            },
+            {
+                "name": "value_string",
+                "address": 4208,
+                "type": "text",
+                "format": "string8",
+                "string_data_size": 16,
+                "byte_order": "little_endian",
+                "condition": "data_type==5",
+                "group": "g_indication"
+            },
+            {
+                "name": "color",
+                "address": 4100,
+                "enum": ["0", "1", "2"],
+                "enum_titles": ["color_enum_0", "color_enum_1", "color_enum_2"],
+                "group": "g_indication"
+            },
+            {
+                "name": "brightness",
+                "address": 4101,
+                "type": "range",
+                "min": 0,
+                "max": 100,
+                "units": "%",
+                "group": "g_indication"
+            },
+            {
+                "name": "blink",
+                "address": 4102,
+                "type": "switch",
+                "group": "g_indication"
+            },
+            {
+                "name": "blink_period",
+                "address": 4103,
+                "scale": 0.001,
+                "units": "s",
+                "min": 0.25,
+                "max": 3,
+                "group": "g_indication"
+            },
+            {
+                "name": "display_mode",
+                "address": 4106,
+                "enum": ["0", "1", "2"],
+                "enum_titles": ["display_mode_enum_0", "display_mode_enum_1", "display_mode_enum_2"],
+                "group": "g_indication"
+            },
+            {
+                "name": "scroll_period",
+                "address": 4105,
+                "scale": 0.001,
+                "units": "s",
+                "min": 0.1,
+                "max": 1.5,
+                "group": "g_indication"
+            },
+            {
+                "name": "leading_zeros",
+                "address": 4104,
+                "enum": ["0", "1", "2", "3"],
+                "enum_titles": ["0", "1", "2", "3"],
+                "group": "g_indication"
+            },
+            {
+                "name": "decimal_point",
+                "address": 4108,
+                "enum": ["0", "1", "2", "3"],
+                "enum_titles": ["----", "---.-", "--.--", "-.---"],
+                "group": "g_indication"
+            },
+            {
+                "name": "alarm_zone_misconfig",
+                "address": "61620:26:1",
+                "format": "u32",
+                "word_order": "little_endian",
+                "type": "alarm",
+                "readonly": true,
+                "group": "g_indication"
+            },
+            {
+                "name": "alarm_underrange",
+                "address": "61620:27:1",
+                "format": "u32",
+                "word_order": "little_endian",
+                "type": "alarm",
+                "readonly": true,
+                "group": "g_indication"
+            },
+            {
+                "name": "alarm_overrange",
+                "address": "61620:28:1",
+                "format": "u32",
+                "word_order": "little_endian",
+                "type": "alarm",
+                "readonly": true,
+                "group": "g_indication"
+            },
+            {
+                "name": "flash_resource",
+                "address": 61624,
+                "units": "%",
+                "readonly": true,
+                "group": "g_indication"
+            },
+            {
+                "name": "cmd_save_settings",
+                "address": 5000,
+                "type": "pushbutton",
+                "on_value": 1,
+                "group": "g_indication"
+            }
+        ],
+        "translations": {
+            "en": {
+                "owen-smi2-m": "OWEN SMI2-M",
+                "g_display": "Display",
+                "g_safety": "Safety Mode",
+                "g_general": "General",
+                "g_indication": "Indication",
+
+                "data_type": "Data Type",
+                "data_type_description": "Value type shown on the display",
+                "slope_coefficient": "Slope Coefficient",
+                "slope_coefficient_description": "Display = value * slope + offset. A slope other than 1 turns an integer into a float: 5 with slope 5.0 is shown as 25.00, with slope -1.0 as -5.00. The result must stay within -999...9999, otherwise the display shows ERRL or ERRH",
+                "offset_coefficient": "Offset Coefficient",
+                "offset_coefficient_description": "Display = value * slope + offset. A non-zero offset turns an integer into a float: 5 with offset 1.0 is shown as 6.000, with offset 5.0 as 10.00. The result must stay within -999...9999, otherwise the display shows ERRL or ERRH",
+                "string_length": "String Length",
+                "string_length_description": "Number of characters shown when the string is scrolled",
+                "logic_enabled": "Built-in Logic",
+                "logic_enabled_description": "Configured in Owen Configurator",
+                "logic_enabled_enum_0": "Disabled",
+                "logic_enabled_enum_1": "Enabled",
+
+                "safe_state_timeout": "Safe State Timeout (s)",
+                "safe_state_timeout_description": "Time without requests before the safe state screen is shown. 0 - disabled",
+                "safe_state_color": "Safe State Color",
+                "safe_state_color_enum_0": "Green",
+                "safe_state_color_enum_1": "Red",
+                "safe_state_color_enum_2": "Yellow",
+                "safe_state_blink": "Safe State Blink",
+                "safe_state_blink_enum_0": "Disabled",
+                "safe_state_blink_enum_1": "Enabled",
+
+                "modbus_address": "New Modbus Address",
+                "modbus_address_description": "The device switches to the new address right after the write",
+                "baud_rate": "Baud Rate",
+                "parity": "Parity",
+                "stop_bits": "Stop Bits",
+
+                "value_int": "Value INT",
+                "value_real": "Value REAL",
+                "value_string": "Value STRING",
+                "color": "Color",
+                "color_enum_0": "Green",
+                "color_enum_1": "Red",
+                "color_enum_2": "Yellow",
+                "brightness": "Brightness",
+                "blink": "Blink",
+                "blink_period": "Blink Period",
+                "display_mode": "Display Mode",
+                "display_mode_enum_0": "Static",
+                "display_mode_enum_1": "Ticker",
+                "display_mode_enum_2": "Numeric Ticker",
+                "scroll_period": "Scroll Period",
+                "leading_zeros": "Leading Zeros",
+                "decimal_point": "Decimal Point Position",
+                "alarm_zone_misconfig": "Zone Misconfiguration Alarm",
+                "alarm_underrange": "Underrange Alarm",
+                "alarm_overrange": "Overrange Alarm",
+                "flash_resource": "Remaining Flash Memory Resource",
+                "cmd_save_settings": "Save Settings To Flash"
+            },
+            "ru": {
+                "owen-smi2-m": "ОВЕН СМИ2-М",
+                "g_display": "Дисплей",
+                "g_safety": "Безопасный режим",
+                "g_general": "Общее",
+                "g_indication": "Индикация",
+
+                "data_type": "Тип переменной",
+                "data_type_description": "Тип значения, отображаемого на дисплее",
+                "slope_coefficient": "Коэффициент наклона",
+                "slope_coefficient_description": "На дисплее = значение * наклон + сдвиг. Наклон, отличный от 1, превращает целое значение в дробное: 5 с наклоном 5.0 покажет 25.00, с наклоном -1.0 покажет -5.00. Результат должен укладываться в диапазон -999...9999, иначе на дисплее ERRL или ERRH",
+                "offset_coefficient": "Коэффициент сдвига",
+                "offset_coefficient_description": "На дисплее = значение * наклон + сдвиг. Ненулевой сдвиг превращает целое значение в дробное: 5 со сдвигом 1.0 покажет 6.000, со сдвигом 5.0 покажет 10.00. Результат должен укладываться в диапазон -999...9999, иначе на дисплее ERRL или ERRH",
+                "string_length": "Длина строки",
+                "string_length_description": "Число символов, отображаемых при прокрутке бегущей строки",
+                "logic_enabled": "Встроенная логика",
+                "logic_enabled_description": "Настраивается в Owen Configurator",
+                "logic_enabled_enum_0": "Выключено",
+                "logic_enabled_enum_1": "Включено",
+
+                "safe_state_timeout": "Таймаут безопасного состояния (с)",
+                "safe_state_timeout_description": "Время без запросов до перехода в безопасное состояние. 0 - отключено",
+                "safe_state_color": "Цвет безопасного состояния",
+                "safe_state_color_enum_0": "Зеленый",
+                "safe_state_color_enum_1": "Красный",
+                "safe_state_color_enum_2": "Желтый",
+                "safe_state_blink": "Мигание безопасного состояния",
+                "safe_state_blink_enum_0": "Выключено",
+                "safe_state_blink_enum_1": "Включено",
+
+                "modbus_address": "Новый адрес Modbus",
+                "modbus_address_description": "Прибор переходит на новый адрес сразу после записи",
+                "baud_rate": "Скорость обмена",
+                "parity": "Контроль четности",
+                "stop_bits": "Стоп-биты",
+
+                "value_int": "Значение INT",
+                "value_real": "Значение REAL",
+                "value_string": "Значение STRING",
+                "color": "Цвет",
+                "color_enum_0": "Зеленый",
+                "color_enum_1": "Красный",
+                "color_enum_2": "Желтый",
+                "brightness": "Яркость",
+                "blink": "Мигание",
+                "blink_period": "Период мигания",
+                "display_mode": "Режим отображения",
+                "display_mode_enum_0": "Статичный",
+                "display_mode_enum_1": "Бегущая строка",
+                "display_mode_enum_2": "Числовая бегущая строка",
+                "scroll_period": "Период сдвига бегущей строки",
+                "leading_zeros": "Число ведущих нулей",
+                "decimal_point": "Положение десятичной точки",
+                "alarm_zone_misconfig": "Ошибка настройки зон",
+                "alarm_underrange": "Значение ниже диапазона дисплея",
+                "alarm_overrange": "Значение выше диапазона дисплея",
+                "flash_resource": "Остаток ресурса flash-памяти",
+                "cmd_save_settings": "Сохранить настройки во flash-память"
+            }
+        }
+    }
+}

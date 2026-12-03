@@ -5,10 +5,11 @@
 
 #define LOG(logger) ::logger.Log() << "[port] "
 
-TFeaturePort::TFeaturePort(PPort basePort, bool modbusTcp, bool connectedToMge)
+TFeaturePort::TFeaturePort(PPort basePort, bool modbusTcp, bool connectedToMge, bool fastModbusDisabled, bool tcp)
     : BasePort(basePort),
       ModbusTcp(modbusTcp),
-      FastModbus(!modbusTcp || connectedToMge)
+      FastModbus((!modbusTcp || connectedToMge) && !fastModbusDisabled),
+      Tcp(modbusTcp || tcp)
 {}
 
 void TFeaturePort::Open()
@@ -95,6 +96,11 @@ bool TFeaturePort::IsModbusTcp() const
     return ModbusTcp;
 }
 
+bool TFeaturePort::IsTcp() const
+{
+    return Tcp;
+}
+
 bool TFeaturePort::SupportsFastModbus() const
 {
     return FastModbus;
@@ -104,3 +110,20 @@ PPort TFeaturePort::GetBasePort() const
 {
     return BasePort;
 }
+
+#ifndef __EMSCRIPTEN__
+PFeaturePort DefaultPortFactory(const TFeaturePortSettings& settings)
+{
+    if (const auto* tcpPort = std::get_if<TFramedTcpPortSettings>(&settings.Port)) {
+        return std::make_shared<TFeaturePort>(std::make_shared<TTcpPort>(*tcpPort),
+                                              tcpPort->ModbusTcp,
+                                              settings.ConnectedToMge,
+                                              settings.FastModbusDisabled,
+                                              true);
+    }
+    return std::make_shared<TFeaturePort>(std::make_shared<TSerialPort>(std::get<TSerialPortSettings>(settings.Port)),
+                                          false,
+                                          settings.ConnectedToMge,
+                                          settings.FastModbusDisabled);
+}
+#endif
