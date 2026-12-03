@@ -298,7 +298,7 @@
             {% endfor -%}
             {% endfor -%}
             {% for out_num in range(1, OUTPUTS_NUMBER + 1) -%}
-            {#- Power-on value 0 turns the coil off: the normally closed contacts turn the load on -#}
+            {#- Unlike the output actions, the power-on values are not inverted: 0 switches the output to its safe state, which already accounts for the normally closed contacts -#}
             {% for latching in [true, false] -%}
             {
                 "id": "out{{out_num}}_power_on_state",
