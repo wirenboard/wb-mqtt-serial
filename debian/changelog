@@ -1,20 +1,14 @@
 wb-mqtt-serial (2.301.0) stable; urgency=medium
 
-  * WB-MR templates: add the "Set Separately For Each Output" option of the
+  * WB-MR and WB-MRWM2 templates: add the "Set Separately For Each Output" option of the
     power-on command and the power-on command of each output with the same
-    options: switch to safe state, restore last state, according to input
-    state. They are shown only for firmware 1.30.0 and newer
-  * WB-MR templates: rename "Outputs State After Power On" to "Power-On Command"
-    and its options to name the outputs
-  * WB-MR templates: name the options of the safe mode action of each output
+    options
+  * WB-MR and WB-MRWM2 templates: name the options of the safe mode action of each output
     like the options of the per-output power-on command
   * WB-MWAC v.2, WB-MIR, WB-MSW templates: use the same title and description of
     the safety poll timeout as the other templates
-  * WB-MRWM2 template: the same power-on command, power-on command of each
-    output and safe mode action options as in WB-MR templates. The per-output
-    settings are shown only for firmware 1.29.0 and newer
 
- -- Ilia Skochilov <ilia.skochilov@wirenboard.com>  Mon, 30 Nov 2026 17:49:03 +0300
+ -- Ilia Skochilov <ilia.skochilov@wirenboard.com>  Thu, 03 Dec 2026 10:34:03 +0300
 
 wb-mqtt-serial (2.300.0) stable; urgency=medium
 
