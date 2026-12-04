@@ -1,3 +1,15 @@
+wb-mqtt-serial (2.301.0) stable; urgency=medium
+
+  * WB-MR and WB-MRWM2 templates: add the "Set Separately For Each Output" option of the
+    power-on command and the power-on command of each output with the same
+    options
+  * WB-MR and WB-MRWM2 templates: name the options of the safe mode action of each output
+    like the options of the per-output power-on command
+  * WB-MWAC v.2, WB-MIR, WB-MSW templates: use the same title and description of
+    the safety poll timeout as the other templates
+
+ -- Ilia Skochilov <ilia.skochilov@wirenboard.com>  Fri, 04 Dec 2026 09:07:03 +0300
+
 wb-mqtt-serial (2.300.2) stable; urgency=medium
 
   * Fix Dooya 82 Voltage switch register address (0x27 -> 0x28)

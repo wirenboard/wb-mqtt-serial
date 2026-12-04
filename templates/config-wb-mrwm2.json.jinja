@@ -3,6 +3,7 @@
 {% set FIRST_INPUT = 1 -%}
 {% set SAFETY_ACCORDING_TO_INPUT_FW = "1.26.0" -%}
 {% set TIMER_AUTORESET_FW = "1.27.0" -%}
+{% set PER_OUTPUT_POWER_ON_FW = "1.29.0" -%}
 {# (fw, max) of the input debounce time -#}
 {#- Output actions in the order of their register values -#}
 {% set OUTPUT_ACTIONS = [("No Action", "Ничего не делать"), ("Turn Off", "Выключить"), ("Turn On", "Включить"), ("Toggle", "Переключить")] -%}
@@ -79,6 +80,16 @@
             {
                 "title": "Outputs",
                 "id": "g_outputs"
+            },
+            {
+                "title": "Power-On Command Of Each Output",
+                "id": "gg_outputs_power_on_state",
+                "group": "g_outputs",
+                "ui_options": {
+                    "wb": {
+                        "disable_title": true
+                    }
+                }
             },
             {
                 "title": "Output Safe State",
@@ -356,6 +367,25 @@
             {% endfor -%}
             {% endfor -%}
             {% for out_num in range(1, OUTPUTS_NUMBER + 1) -%}
+            {% for latching in [true, false] -%}
+            {
+                "id": "out{{out_num}}_power_on_state",
+                "title": "Output {{out_num}}",
+                "group": "gg_outputs_power_on_state",
+                "order": {{out_num}},
+                "address": {{980 + out_num - 1}},
+                "reg_type": "holding",
+                "default": 0,
+                "fw": "{{PER_OUTPUT_POWER_ON_FW}}",
+                "enum": [0, 1{% if latching %}, 2{% endif %}],
+                "enum_titles": [
+                    "Switch To Safe State",
+                    "Restore Last State"{% if latching %},
+                    "Switch According To Input State"{% endif %}
+                ],
+                "condition": "outputs_restore_state==3&&in{{out_num}}_mode{{ '==' if latching else '!=' }}1"
+            },
+            {% endfor -%}
             {
                 "id": "out{{out_num}}_safe_state",
                 "title": "Output {{out_num}}",
@@ -385,8 +415,8 @@
                 {% if safety_fw %}"enum": [0, 1, 2],{% else %}"enum": [0, 1],{% endif %}
                 "enum_titles": [
                     "No Action",
-                    "Switch Output To Safe State"{% if safety_fw %},
-                    "Switch Output According To Input State"{% endif %}
+                    "Switch To Safe State"{% if safety_fw %},
+                    "Switch According To Input State"{% endif %}
                 ],
                 "condition": "in{{out_num}}_mode{{ '==' if latching else '!=' }}1"
             },
@@ -417,21 +447,26 @@
                 (true, any_latching_cond | join("||")),
                 (false, no_latching_cond | join("&&")),
             ] -%}
+            {% for per_output_fw in ["", PER_OUTPUT_POWER_ON_FW] -%}
             {
                 "id": "outputs_restore_state",
-                "title": "Outputs State After Power On",
+                "title": "Power-On Command",
                 {% if any_latching -%}
                 "description": "outputs_state_after_power_on_description",
                 {% endif -%}
                 "address": 6,
                 "reg_type": "holding",
-                {% if any_latching %}"enum": [0, 1, 2],{% else %}"enum": [0, 1],{% endif %}
+                {% if per_output_fw -%}
+                "fw": "{{per_output_fw}}",
+                {% endif -%}
+                "enum": [0, 1{% if any_latching %}, 2{% endif %}{% if per_output_fw %}, 3{% endif %}],
                 "default": 0,
-                "enum_titles": ["Switch Output To Safe State", "Restore Last State"{% if any_latching %}, "According To Inputs"{% endif %}],
+                "enum_titles": ["Switch Outputs To Safe State", "Restore Last State Of Outputs"{% if any_latching %}, "Switch Outputs According To Input States"{% endif %}{% if per_output_fw %}, "Set Separately For Each Output"{% endif %}],
                 "condition": "{{ restore_cond }}",
                 "order": 1,
                 "group": "g_outputs"
             },
+            {% endfor -%}
             {% endfor -%}
             {
                 "id": "safety_timer_s",
@@ -1000,7 +1035,7 @@
                 "Input {{in_num}} Shortlong Press Counter": "Input {{in_num}} Short Then Long Press Counter",
                 {% endfor -%}
 
-                "outputs_state_after_power_on_description": "Warning! The \"According To Inputs\" option applies only to inputs in \"Latching Switch\" mode. It will be ignored for all other inputs.",
+                "outputs_state_after_power_on_description": "The \"Switch Outputs According To Input States\" option applies only to inputs in \"Latching Switch\" mode. It will be ignored for all other inputs.",
                 "baud_rate_description": "Make sure that communication with device is established before changing this parameter. Select required baud rate, save configuration and then change port baud rate to the same value.",
                 "Uptime": "Uptime (s)",
                 "Serial": "Serial Number",
@@ -1085,10 +1120,9 @@
                 {% for on_close, on_open in MAPPING_MATRIX_ACTIONS -%}
                 "{{ on_close[0] }} / {{ on_open[0] }}": "{{ on_close[1] }} / {{ on_open[1] | lower }}",
                 {% endfor -%}
-                "Switch Output To Safe State": "Перевести выход в безопасное состояние",
-                "Switch Output According To Input State": "Установить выход согласно состоянию входа",
+                "Switch To Safe State": "Перевести в безопасное состояние",
                 "Restore Last State": "Восстановить последнее состояние",
-                "According To Inputs": "Установить согласно состоянию входов",
+                "Switch According To Input State": "Установить согласно состоянию входа",
 
                 "Push Button": "Кнопка без фиксации",
                 "Latching Switch": "Переключатель с фиксацией",
@@ -1099,7 +1133,11 @@
 
                 "Safety Poll Timeout (s)": "Таймаут потери связи (с)",
                 "poll_timeout_description": "Время отсутствия опроса в секундах, после которого будет активирован безопасный режим. Действия в безопасном режиме настраиваются отдельно",
-                "Outputs State After Power On": "Состояние выходов при подаче питания",
+                "Power-On Command": "Команда при подаче питания",
+                "Switch Outputs To Safe State": "Перевести выходы в безопасное состояние",
+                "Restore Last State Of Outputs": "Восстановить последнее состояние выходов",
+                "Switch Outputs According To Input States": "Установить выходы согласно состоянию входов",
+                "Set Separately For Each Output": "Задать отдельно для каждого выхода",
 
                 "sp_title": "Короткое нажатие",
                 "lp_title": "Длинное нажатие",
@@ -1149,7 +1187,7 @@
 
                 "Baud Rate": "Скорость обмена",
                 "baud_rate_description": "Перед изменением параметра убедитесь, что связь с устройством установлена. Выберите нужную скорость обмена, сохраните конфигурацию, а затем укажите в настройках порта эту же скорость.",
-                "outputs_state_after_power_on_description": "Внимание! Вариант \"Установить согласно состоянию входов\" применим только для входов в режиме \"Переключатель с фиксацией\". Для остальных входов он будет проигнорирован.",
+                "outputs_state_after_power_on_description": "\"Установить выходы согласно состоянию входов\" применим только для входов в режиме \"Переключатель с фиксацией\". Для остальных входов он будет проигнорирован.",
 
                 "Serial": "Серийный номер",
                 "HW Batch Number": "Номер партии",

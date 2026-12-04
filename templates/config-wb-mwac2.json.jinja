@@ -384,7 +384,7 @@
                 "order": 2
             },
             "safety_timer_s": {
-                "title": "Safety Timer (s)",
+                "title": "Safety Poll Timeout (s)",
                 "description": "poll_timeout_description",
                 "address": 8,
                 "reg_type": "holding",
@@ -708,7 +708,7 @@
                 "inputs_control_in_safety_mode_description": "Does not affect \"leakage sensor\" mode.",
                 "safety_mode_description": "If the RS-485 connection is lost, the module will work autonomously, but you can additionally set its behavior in this case.",
                 "safety_behaviour_description": "Safe state is configured on \"Outputs\" tab.",
-                "poll_timeout_description": "Time before entering safety mode after loss of connection. Recommended 10 s.",
+                "poll_timeout_description": "Time in seconds without modbus polling before activation safety mode. Actions in safety mode are configured using appropriate parameters",
                 "restore_outputs_state_after_leakage_fix_description": "\"On\" - relays are set to the state before the leakage, then the settings of the interaction of inputs with the relay are analyzed. \"Off\" - the settings of the interaction of inputs with the relays are analyzed immediately.",
                 "relays_state_after_poweron_description": "Default - \"Switch to the safety state\".",
 
@@ -803,9 +803,9 @@
 
                 "Safety Mode": "Безопасный режим",
                 "Safety Behaviour": "Действие в безопасном режиме",
-                "Safety Timer (s)": "Таймаут безопасного режима (с)",
+                "Safety Poll Timeout (s)": "Таймаут потери связи (с)",
                 "safety_mode_description": "При потере связи по RS-485 модуль будет работать автономно, но можно дополнительно задать его поведение в этом случае.",
-                "poll_timeout_description": "Время до перехода в безопасный режим после потери связи. Рекомендовано 10 с.",
+                "poll_timeout_description": "Время отсутствия опроса в секундах, после которого будет активирован безопасный режим. Действия в безопасном режиме настраиваются отдельно",
                 "restore_outputs_state_after_leakage_fix_description": "\"Включен\" — реле устанавливются в положение до протечки, затем анализируются настройки взаимодействия входов с реле. \"Выключен\" — сразу анализируются настройки взаимодействия входов с реле.",
                 "safety_behaviour_description": "Безопасное состояние настраивается на вкладке \"Выходы\".",
                 "inputs_control_in_safety_mode_description": "Не влияет на режим \"Датчик протечки\".",
