@@ -24666,7 +24666,6 @@ WB-MCM8
 	Input 1  =>  Input 1
 	Input 1 Double Press Counter  =>  Input 1 Double Press Counter
 	Input 1 Long Press Counter  =>  Input 1 Long Press Counter
-	Input 1 PWM Duty Cycle  =>  Input 1 PWM Duty Cycle
 	Input 1 Shortlong Press Counter  =>  Input 1 Shortlong Press Counter
 	Input 1 Single Press Counter  =>  Input 1 Single Press Counter
 	Input 1 counter  =>  Input 1 counter
@@ -24674,7 +24673,6 @@ WB-MCM8
 	Input 2  =>  Input 2
 	Input 2 Double Press Counter  =>  Input 2 Double Press Counter
 	Input 2 Long Press Counter  =>  Input 2 Long Press Counter
-	Input 2 PWM Duty Cycle  =>  Input 2 PWM Duty Cycle
 	Input 2 Shortlong Press Counter  =>  Input 2 Shortlong Press Counter
 	Input 2 Single Press Counter  =>  Input 2 Single Press Counter
 	Input 2 counter  =>  Input 2 counter
@@ -24682,7 +24680,6 @@ WB-MCM8
 	Input 3  =>  Input 3
 	Input 3 Double Press Counter  =>  Input 3 Double Press Counter
 	Input 3 Long Press Counter  =>  Input 3 Long Press Counter
-	Input 3 PWM Duty Cycle  =>  Input 3 PWM Duty Cycle
 	Input 3 Shortlong Press Counter  =>  Input 3 Shortlong Press Counter
 	Input 3 Single Press Counter  =>  Input 3 Single Press Counter
 	Input 3 counter  =>  Input 3 counter
@@ -24690,7 +24687,6 @@ WB-MCM8
 	Input 4  =>  Input 4
 	Input 4 Double Press Counter  =>  Input 4 Double Press Counter
 	Input 4 Long Press Counter  =>  Input 4 Long Press Counter
-	Input 4 PWM Duty Cycle  =>  Input 4 PWM Duty Cycle
 	Input 4 Shortlong Press Counter  =>  Input 4 Shortlong Press Counter
 	Input 4 Single Press Counter  =>  Input 4 Single Press Counter
 	Input 4 counter  =>  Input 4 counter
@@ -24698,7 +24694,6 @@ WB-MCM8
 	Input 5  =>  Input 5
 	Input 5 Double Press Counter  =>  Input 5 Double Press Counter
 	Input 5 Long Press Counter  =>  Input 5 Long Press Counter
-	Input 5 PWM Duty Cycle  =>  Input 5 PWM Duty Cycle
 	Input 5 Shortlong Press Counter  =>  Input 5 Shortlong Press Counter
 	Input 5 Single Press Counter  =>  Input 5 Single Press Counter
 	Input 5 counter  =>  Input 5 counter
@@ -24706,7 +24701,6 @@ WB-MCM8
 	Input 6  =>  Input 6
 	Input 6 Double Press Counter  =>  Input 6 Double Press Counter
 	Input 6 Long Press Counter  =>  Input 6 Long Press Counter
-	Input 6 PWM Duty Cycle  =>  Input 6 PWM Duty Cycle
 	Input 6 Shortlong Press Counter  =>  Input 6 Shortlong Press Counter
 	Input 6 Single Press Counter  =>  Input 6 Single Press Counter
 	Input 6 counter  =>  Input 6 counter
@@ -24714,7 +24708,6 @@ WB-MCM8
 	Input 7  =>  Input 7
 	Input 7 Double Press Counter  =>  Input 7 Double Press Counter
 	Input 7 Long Press Counter  =>  Input 7 Long Press Counter
-	Input 7 PWM Duty Cycle  =>  Input 7 PWM Duty Cycle
 	Input 7 Shortlong Press Counter  =>  Input 7 Shortlong Press Counter
 	Input 7 Single Press Counter  =>  Input 7 Single Press Counter
 	Input 7 counter  =>  Input 7 counter
@@ -24722,7 +24715,6 @@ WB-MCM8
 	Input 8  =>  Input 8
 	Input 8 Double Press Counter  =>  Input 8 Double Press Counter
 	Input 8 Long Press Counter  =>  Input 8 Long Press Counter
-	Input 8 PWM Duty Cycle  =>  Input 8 PWM Duty Cycle
 	Input 8 Shortlong Press Counter  =>  Input 8 Shortlong Press Counter
 	Input 8 Single Press Counter  =>  Input 8 Single Press Counter
 	Input 8 counter  =>  Input 8 counter
@@ -31946,7 +31938,6 @@ tpl1_oni_plc_w_acs_0800_imp
 	Input 1  =>  Input 1
 	Input 1 Double Press Counter  =>  Input 1 Double Press Counter
 	Input 1 Long Press Counter  =>  Input 1 Long Press Counter
-	Input 1 PWM Duty Cycle  =>  Input 1 PWM Duty Cycle
 	Input 1 Shortlong Press Counter  =>  Input 1 Shortlong Press Counter
 	Input 1 Single Press Counter  =>  Input 1 Single Press Counter
 	Input 1 counter  =>  Input 1 counter
@@ -31954,7 +31945,6 @@ tpl1_oni_plc_w_acs_0800_imp
 	Input 2  =>  Input 2
 	Input 2 Double Press Counter  =>  Input 2 Double Press Counter
 	Input 2 Long Press Counter  =>  Input 2 Long Press Counter
-	Input 2 PWM Duty Cycle  =>  Input 2 PWM Duty Cycle
 	Input 2 Shortlong Press Counter  =>  Input 2 Shortlong Press Counter
 	Input 2 Single Press Counter  =>  Input 2 Single Press Counter
 	Input 2 counter  =>  Input 2 counter
@@ -31962,7 +31952,6 @@ tpl1_oni_plc_w_acs_0800_imp
 	Input 3  =>  Input 3
 	Input 3 Double Press Counter  =>  Input 3 Double Press Counter
 	Input 3 Long Press Counter  =>  Input 3 Long Press Counter
-	Input 3 PWM Duty Cycle  =>  Input 3 PWM Duty Cycle
 	Input 3 Shortlong Press Counter  =>  Input 3 Shortlong Press Counter
 	Input 3 Single Press Counter  =>  Input 3 Single Press Counter
 	Input 3 counter  =>  Input 3 counter
@@ -31970,7 +31959,6 @@ tpl1_oni_plc_w_acs_0800_imp
 	Input 4  =>  Input 4
 	Input 4 Double Press Counter  =>  Input 4 Double Press Counter
 	Input 4 Long Press Counter  =>  Input 4 Long Press Counter
-	Input 4 PWM Duty Cycle  =>  Input 4 PWM Duty Cycle
 	Input 4 Shortlong Press Counter  =>  Input 4 Shortlong Press Counter
 	Input 4 Single Press Counter  =>  Input 4 Single Press Counter
 	Input 4 counter  =>  Input 4 counter
@@ -31978,7 +31966,6 @@ tpl1_oni_plc_w_acs_0800_imp
 	Input 5  =>  Input 5
 	Input 5 Double Press Counter  =>  Input 5 Double Press Counter
 	Input 5 Long Press Counter  =>  Input 5 Long Press Counter
-	Input 5 PWM Duty Cycle  =>  Input 5 PWM Duty Cycle
 	Input 5 Shortlong Press Counter  =>  Input 5 Shortlong Press Counter
 	Input 5 Single Press Counter  =>  Input 5 Single Press Counter
 	Input 5 counter  =>  Input 5 counter
@@ -31986,7 +31973,6 @@ tpl1_oni_plc_w_acs_0800_imp
 	Input 6  =>  Input 6
 	Input 6 Double Press Counter  =>  Input 6 Double Press Counter
 	Input 6 Long Press Counter  =>  Input 6 Long Press Counter
-	Input 6 PWM Duty Cycle  =>  Input 6 PWM Duty Cycle
 	Input 6 Shortlong Press Counter  =>  Input 6 Shortlong Press Counter
 	Input 6 Single Press Counter  =>  Input 6 Single Press Counter
 	Input 6 counter  =>  Input 6 counter
@@ -31994,7 +31980,6 @@ tpl1_oni_plc_w_acs_0800_imp
 	Input 7  =>  Input 7
 	Input 7 Double Press Counter  =>  Input 7 Double Press Counter
 	Input 7 Long Press Counter  =>  Input 7 Long Press Counter
-	Input 7 PWM Duty Cycle  =>  Input 7 PWM Duty Cycle
 	Input 7 Shortlong Press Counter  =>  Input 7 Shortlong Press Counter
 	Input 7 Single Press Counter  =>  Input 7 Single Press Counter
 	Input 7 counter  =>  Input 7 counter
@@ -32002,7 +31987,6 @@ tpl1_oni_plc_w_acs_0800_imp
 	Input 8  =>  Input 8
 	Input 8 Double Press Counter  =>  Input 8 Double Press Counter
 	Input 8 Long Press Counter  =>  Input 8 Long Press Counter
-	Input 8 PWM Duty Cycle  =>  Input 8 PWM Duty Cycle
 	Input 8 Shortlong Press Counter  =>  Input 8 Shortlong Press Counter
 	Input 8 Single Press Counter  =>  Input 8 Single Press Counter
 	Input 8 counter  =>  Input 8 counter

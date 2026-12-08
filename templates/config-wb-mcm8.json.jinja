@@ -9,13 +9,6 @@
 {% set INPUTS_NUMBER = 8 -%}
 {% set FIRST_INPUT = 1 -%}
 {% set NO_SPORADIC_MODE = 0 -%}
-{# PWM measurement on inputs: firmware 1.12.0, signatures mcm8G, mcm8Ge, mcm8Gec (GD32 boards since batch v1.1H) -#}
-{% set PWM_INPUT_FW = "1.12.0" -%}
-{# the input is not taken by an encoder: encoders 1 and 2 take inputs 1-2 and 4-5, in ABZ mode also 3 and 6;
-   encoder 3 takes inputs 7-8 -#}
-{% macro encoder_free(in_num) -%}
-encoder_{{ (in_num - 1) // 3 + 1 }}_mode{% if (in_num - 1) % 3 == 2 %}!=2{% else %}==0{% endif %}
-{%- endmacro -%}
 {
     "title": "template_title",
     "device_type": "{{ device_type }}",
@@ -89,10 +82,9 @@ encoder_{{ (in_num - 1) // 3 + 1 }}_mode{% if (in_num - 1) % 3 == 2 %}!=2{% else
             }
         ],
 
-        "parameters": [
+        "parameters": {
             {% for in_num in range(FIRST_INPUT, INPUTS_NUMBER + 1) -%}
-            {
-                "id": "in{{in_num}}_mode",
+            "in{{in_num}}_mode": {
                 "title": "Mode",
                 "fw": "1.3.2",
                 "address": {{9 + in_num - 1}},
@@ -106,24 +98,7 @@ encoder_{{ (in_num - 1) // 3 + 1 }}_mode{% if (in_num - 1) % 3 == 2 %}!=2{% else
                 "group": "g_in{{in_num}}",
                 "order": 1
             },
-            {
-                "id": "in{{in_num}}_mode",
-                "title": "Mode",
-                "fw": "{{ PWM_INPUT_FW }}",
-                "address": {{9 + in_num - 1}},
-                "reg_type": "holding",
-                "enum": [0, 1, 2],
-                "default": 0,
-                "enum_titles": [
-                    "Counting and frequency measurement",
-                    "Counting and press detection",
-                    "Counting and PWM measurement (since v.1.1H)"
-                ],
-                "group": "g_in{{in_num}}",
-                "order": 1
-            },
-            {
-                "id": "in{{in_num}}_debounce_ms",
+            "in{{in_num}}_debounce_ms": {
                 "title": "debounce_time_title",
                 "description": "debounce_time_description",
                 "address": {{20 + in_num - 1}},
@@ -132,11 +107,9 @@ encoder_{{ (in_num - 1) // 3 + 1 }}_mode{% if (in_num - 1) % 3 == 2 %}!=2{% else
                 "max": 2000,
                 "default": 50,
                 "group": "g_in{{in_num}}",
-                "condition": "in{{in_num}}_mode!=2",
                 "order": 2
             },
-            {
-                "id": "in{{in_num}}_lp_hold_time",
+            "in{{in_num}}_lp_hold_time": {
                 "group": "gg_in{{in_num}}_press_params",
                 "title": "lp_hold_time_title",
                 "description": "lp_hold_time_description",
@@ -148,8 +121,7 @@ encoder_{{ (in_num - 1) // 3 + 1 }}_mode{% if (in_num - 1) % 3 == 2 %}!=2{% else
                 "max": 5000,
                 "condition": "in{{in_num}}_mode==1"
             },
-            {
-                "id": "in{{in_num}}_secp_waiting_time",
+            "in{{in_num}}_secp_waiting_time": {
                 "group": "gg_in{{in_num}}_press_params",
                 "title": "secp_waiting_time_title",
                 "description": "secp_waiting_time_description",
@@ -163,8 +135,7 @@ encoder_{{ (in_num - 1) // 3 + 1 }}_mode{% if (in_num - 1) % 3 == 2 %}!=2{% else
             },
             {% endfor -%}
             {% for encoder_num in range(0, 2) -%}
-            {
-                "id": "encoder_{{encoder_num + 1}}_mode",
+            "encoder_{{encoder_num + 1}}_mode" : {
                 "title": "Encoder connection type",
                 "description": "encoder_{{encoder_num + 1}}_mode_description",
                 "address": {{376 + encoder_num}},
@@ -179,8 +150,7 @@ encoder_{{ (in_num - 1) // 3 + 1 }}_mode{% if (in_num - 1) % 3 == 2 %}!=2{% else
                 "group": "gg_encoder_{{encoder_num + 1}}",
                 "order": 1
             },
-            {
-                "id": "encoder_{{encoder_num + 1}}_ppr",
+            "encoder_{{encoder_num + 1}}_ppr" : {
                 "title": "Pulses per revolution (PPR)",
                 "address": {{380 + encoder_num}},
                 "reg_type": "holding",
@@ -191,8 +161,7 @@ encoder_{{ (in_num - 1) // 3 + 1 }}_mode{% if (in_num - 1) % 3 == 2 %}!=2{% else
                 "condition": "encoder_{{encoder_num + 1}}_mode==2"
             },
             {% endfor -%}
-            {
-                "id": "encoder_3_mode",
+            "encoder_3_mode" : {
                 "title": "Mode",
                 "description": "encoder_3_mode_description",
                 "address": {{378}},
@@ -206,8 +175,7 @@ encoder_{{ (in_num - 1) // 3 + 1 }}_mode{% if (in_num - 1) % 3 == 2 %}!=2{% else
                 "group": "gg_encoder_3",
                 "order": 1
             },
-            {
-                "id": "baud_rate",
+            "baud_rate": {
                 "title": "Baud rate",
                 "description": "baud_rate_description",
                 "address": 110,
@@ -224,13 +192,13 @@ encoder_{{ (in_num - 1) // 3 + 1 }}_mode{% if (in_num - 1) % 3 == 2 %}!=2{% else
                 "group": "g_general",
                 "order": 1
             }
-        ],
+        },
 
         "channels": [
             {% for in_num in range(FIRST_INPUT, INPUTS_NUMBER + 1) -%}
             {% for s_en, s_cond in [
                 ("false", "isDefined(in"~in_num~"_mode)==0||in"~in_num~"_mode=="~NO_SPORADIC_MODE),
-                ("true", "isDefined(in"~in_num~"_mode)&&in"~in_num~"_mode==1"),
+                ("true", "isDefined(in"~in_num~"_mode)&&in"~in_num~"_mode!="~NO_SPORADIC_MODE),
             ] -%}
             {
                 "name": "Input {{in_num}}",
@@ -252,42 +220,6 @@ encoder_{{ (in_num - 1) // 3 + 1 }}_mode{% if (in_num - 1) % 3 == 2 %}!=2{% else
                 "group": "gg_in{{in_num}}_channels"
             },
             {% endfor -%}
-            {# the PWM mode sends no input events: the state and the counter are polled, disabled by default -#}
-            {
-                "name": "Input {{in_num}}",
-                "reg_type": "discrete",
-                "address": {{in_num - 1}},
-                "type": "switch",
-                "enabled": false,
-                "condition": "in{{in_num}}_mode==2",
-                "group": "gg_in{{in_num}}_channels"
-            },
-            {
-                "name": "Input {{in_num}} counter",
-                "reg_type": "input",
-                "format": "u32",
-                "address": {{60 + (in_num - 1) * 2}},
-                "type": "value",
-                "enabled": false,
-                "condition": "in{{in_num}}_mode==2",
-                "group": "gg_in{{in_num}}_channels"
-            },
-            {
-                "name": "Input {{in_num}} PWM Duty Cycle",
-                "reg_type": "input",
-                "address": {{160 + in_num - 1}},
-                "type": "value",
-                "units": "%",
-                "scale": 0.1,
-                "error_value": "0xFFFF",
-                "fw": "{{ PWM_INPUT_FW }}",
-                "group": "gg_in{{in_num}}_channels",
-                "condition": "in{{in_num}}_mode==2&&{{ encoder_free(in_num) }}"
-            },
-            {% for f_en, f_cond in [
-                ("false", "in"~in_num~"_mode==0"),
-                ("true", "in"~in_num~"_mode==2&&"~encoder_free(in_num)),
-            ] -%}
             {
                 "name": "Input {{in_num}} freq",
                 "reg_type": "input",
@@ -296,11 +228,10 @@ encoder_{{ (in_num - 1) // 3 + 1 }}_mode{% if (in_num - 1) % 3 == 2 %}!=2{% else
                 "format": "u32",
                 "scale": 1.52588e-5,
                 "round_to": 0.001,
-                "enabled": {{f_en}},
+                "enabled": false,
                 "group": "gg_in{{in_num}}_channels",
-                "condition": "{{f_cond}}"
+                "condition": "in{{in_num}}_mode==0"
             },
-            {% endfor -%}
             {
                 "name": "Input {{in_num}} Single Press Counter",
                 "reg_type": "press_counter",
@@ -378,13 +309,11 @@ encoder_{{ (in_num - 1) // 3 + 1 }}_mode{% if (in_num - 1) % 3 == 2 %}!=2{% else
                 "group": "gg_encoder_channels",
                 "condition": "encoder_3_mode==1"
             },
-            {# the bit mask is read by events only if all inputs are in the press detection mode (1), the only one with
-               input events -#}
             {% set all_sporadic_cond = [] -%}
             {% set any_no_sporadic_cond = [] -%}
             {% for in_num in range(FIRST_INPUT, INPUTS_NUMBER + 1) -%}
-                {% set _ = all_sporadic_cond.append("isDefined(in" ~ in_num ~ "_mode)&&in" ~ in_num ~ "_mode==1") -%}
-                {% set _ = any_no_sporadic_cond.append("isDefined(in" ~ in_num ~ "_mode)==0||in" ~ in_num ~ "_mode!=1") -%}
+                {% set _ = all_sporadic_cond.append("isDefined(in" ~ in_num ~ "_mode)&&in" ~ in_num ~ "_mode!=" ~ NO_SPORADIC_MODE) -%}
+                {% set _ = any_no_sporadic_cond.append("isDefined(in" ~ in_num ~ "_mode)==0||in" ~ in_num ~ "_mode==" ~ NO_SPORADIC_MODE) -%}
             {% endfor -%}
             {% for s_en, s_cond in [
                 ("false", any_no_sporadic_cond | join("||")),
@@ -512,7 +441,6 @@ encoder_{{ (in_num - 1) // 3 + 1 }}_mode{% if (in_num - 1) % 3 == 2 %}!=2{% else
                 "Input {{in_num}}": "Вход {{in_num}}",
                 "Input {{in_num}} counter": "Счетчик {{in_num}}",
                 "Input {{in_num}} freq": "Частота {{in_num}}",
-                "Input {{in_num}} PWM Duty Cycle": "Заполнение ШИМ {{in_num}}",
                 "Input {{in_num}} Single Press Counter": "Счетчик одиночных нажатий входа {{in_num}}",
                 "Input {{in_num}} Long Press Counter": "Счетчик длинных нажатий входа {{in_num}}",
                 "Input {{in_num}} Double Press Counter": "Счетчик двойных нажатий входа {{in_num}}",
@@ -525,7 +453,6 @@ encoder_{{ (in_num - 1) // 3 + 1 }}_mode{% if (in_num - 1) % 3 == 2 %}!=2{% else
                 "Press Parameters": "Параметры нажатий",
                 "Counting and frequency measurement": "Счет и измерение частоты",
                 "Counting and press detection": "Счет и детектирование нажатий",
-                "Counting and PWM measurement (since v.1.1H)": "Счет и измерение ШИМ (с ревизии v.1.1H)",
                 "Baud rate": "Скорость обмена",
                 "baud_rate_description": "Перед изменением параметра убедитесь, что связь с устройством установлена. Выберите нужную скорость обмена, сохраните конфигурацию, а затем укажите в настройках порта эту же скорость.",
 
