@@ -709,6 +709,27 @@
                 "condition": "input_{{index + 1}}_mode!=2&&{{encoder_disabled_condition}}",
                 "group": "input_{{index + 1}}_counters"
             },
+            {# the PWM mode sends no input events: the state and the counter are polled, disabled by default -#}
+            {
+                "id": "input_{{index + 1}}",
+                "name": "Input {{index + 1}}",
+                "reg_type": "discrete",
+                "address": {{index}},
+                "type": "switch",
+                "enabled": false,
+                "condition": "input_{{index + 1}}_mode==2&&{{encoder_disabled_condition}}",
+                "group": "input_{{index + 1}}_counters"
+            },
+            {
+                "id": "input_{{index + 1}}_counter",
+                "name": "Input {{index + 1}} Counter",
+                "reg_type": "input",
+                "address": {{32 + index}},
+                "type": "value",
+                "enabled": false,
+                "condition": "input_{{index + 1}}_mode==2&&{{encoder_disabled_condition}}",
+                "group": "input_{{index + 1}}_counters"
+            },
             {
                 "id": "input_{{index + 1}}_single_press_counter",
                 "name": "Input {{index + 1}} Single Press Counter",
