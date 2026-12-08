@@ -250,6 +250,7 @@
                 "min": 0,
                 "max": 2000,
                 "group": "input_{{ch_number + 1}}_parameters",
+                "condition": "input_{{ch_number + 1}}_mode!=2",
                 "order": 3
             },
             {% for press_type in PRESS_TYPES -%}
@@ -353,7 +354,7 @@
                 "default": {{SHORT_PRESS_CHANGE_STEP_DEFAULT}},
                 "min": {{SHORT_PRESS_CHANGE_STEP_MIN}},
                 "max": {{SHORT_PRESS_CHANGE_STEP_MAX}},
-                "condition": "(input_{{ch_number+1}}_mode!=1)&&((({{action_bind}}_number>=1)&&({{action_bind}}_number<=4))||({{action_bind}}_number==100))&&((({{action_bind}}_action_single>=3)&&({{action_bind}}_action_single<=4))||(({{action_bind}}_action_all>=3)&&({{action_bind}}_action_all<=4)))&&{{encoder_disabled_condition}}"
+                "condition": "(input_{{ch_number+1}}_mode==0)&&((({{action_bind}}_number>=1)&&({{action_bind}}_number<=4))||({{action_bind}}_number==100))&&((({{action_bind}}_action_single>=3)&&({{action_bind}}_action_single<=4))||(({{action_bind}}_action_all>=3)&&({{action_bind}}_action_all<=4)))&&{{encoder_disabled_condition}}"
             },
             {% endfor -%}
             {% for sw_act in ["off", "on"] -%}
@@ -694,7 +695,7 @@
                 "reg_type": "discrete",
                 "address": {{index}},
                 "type": "switch",
-                "condition": "{{encoder_disabled_condition}}",
+                "condition": "input_{{index + 1}}_mode!=2&&{{encoder_disabled_condition}}",
                 "group": "input_{{index + 1}}_counters"
             },
             {
@@ -705,7 +706,7 @@
                 "type": "value",
                 "sporadic": true,
                 "enabled": false,
-                "condition": "{{encoder_disabled_condition}}",
+                "condition": "input_{{index + 1}}_mode!=2&&{{encoder_disabled_condition}}",
                 "group": "input_{{index + 1}}_counters"
             },
             {
@@ -762,13 +763,12 @@
                 "scale": 0.1,
                 "error_value": "0xFFFF",
                 "fw": "{{ PWM_INPUT_FW }}",
-                "enabled": false,
                 "condition": "input_{{index + 1}}_mode==2&&{{encoder_disabled_condition}}",
                 "group": "input_{{index + 1}}_counters"
             },
             {
-                "id": "input_{{index + 1}}_pwm_frequency",
-                "name": "Input {{index + 1}} PWM Frequency",
+                "id": "input_{{index + 1}}_frequency",
+                "name": "Input {{index + 1}} Frequency",
                 "reg_type": "input",
                 "address": {{40 + index * 2}},
                 "type": "value",
@@ -777,7 +777,6 @@
                 "scale": 0.0000152587890625,
                 "round_to": 0.001,
                 "fw": "{{ PWM_INPUT_FW }}",
-                "enabled": false,
                 "condition": "input_{{index + 1}}_mode==2&&{{encoder_disabled_condition}}",
                 "group": "input_{{index + 1}}_counters"
             },
@@ -1029,8 +1028,8 @@
                 "Input {{ch_number}} Long Press Counter": "Счетчик длинных нажатий входа {{ch_number}}",
                 "Input {{ch_number}} Double Press Counter": "Счетчик двойных нажатий входа {{ch_number}}",
                 "Input {{ch_number}} Shortlong Press Counter": "Счетчик коротких, а затем длинных нажатий входа {{ch_number}}",
-                "Input {{ch_number}} PWM Duty Cycle": "Коэффициент заполнения ШИМ на входе {{ch_number}}",
-                "Input {{ch_number}} PWM Frequency": "Частота ШИМ на входе {{ch_number}}",
+                "Input {{ch_number}} PWM Duty Cycle": "Заполнение ШИМ на входе {{ch_number}}",
+                "Input {{ch_number}} Frequency": "Частота на входе {{ch_number}}",
                 {% endfor -%}
 
                 "Level (%)": "Уровень (%)",
