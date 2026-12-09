@@ -114,7 +114,8 @@ void TSerialClient::WaitForPollAndFlush(steady_clock::time_point currentTime, st
                 auto task = Tasks.front();
                 Tasks.pop_front();
                 lock.unlock();
-                if (task->Run(Port, *LastAccessedDevice, Devices) == ISerialClientTask::TRunResult::RETRY) {
+                auto result = task->Run(Port, *LastAccessedDevice, Devices);
+                if (result == ISerialClientTask::TRunResult::RETRY) {
                     retryTasks.push_back(task);
                 }
                 // The events are read between the tasks, a task can open a closed port
@@ -125,6 +126,16 @@ void TSerialClient::WaitForPollAndFlush(steady_clock::time_point currentTime, st
                         *LastAccessedDevice);
                 }
                 lock.lock();
+                if (result == ISerialClientTask::TRunResult::CONTINUE) {
+                    if (StopRequested) {
+                        task->Cancel();
+                    }
+                    if (StopRequested || NowFn() < waitUntil) {
+                        Tasks.push_back(task);
+                    } else {
+                        retryTasks.push_back(task);
+                    }
+                }
             }
             if (StopRequested) {
                 Stopped = true;

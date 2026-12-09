@@ -26,12 +26,19 @@ TSerialClientTaskExecutor::TSerialClientTaskExecutor(PFeaturePort port)
                 auto task = Tasks.front();
                 Tasks.pop_front();
                 lock.unlock();
+                auto result = ISerialClientTask::TRunResult::OK;
                 try {
-                    task->Run(Port, lastAccessedDevice, std::list<PSerialDevice>());
+                    result = task->Run(Port, lastAccessedDevice, std::list<PSerialDevice>());
                 } catch (const std::exception& e) {
                     LOG(Error) << "Error while running task: " << e.what();
                 }
                 lock.lock();
+                if (result == ISerialClientTask::TRunResult::CONTINUE) {
+                    if (StopRequested || !Running) {
+                        task->Cancel();
+                    }
+                    Tasks.push_back(task);
+                }
             }
             Idle = true;
             Port->Close();

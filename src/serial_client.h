@@ -74,7 +74,9 @@ public:
     enum class TRunResult
     {
         OK,
-        RETRY
+        RETRY,
+        //! Runs again at once if the poll is not due yet, otherwise after the poll
+        CONTINUE
     };
 
     virtual ~ISerialClientTask() = default;

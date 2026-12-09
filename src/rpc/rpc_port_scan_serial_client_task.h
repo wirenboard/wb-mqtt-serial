@@ -7,6 +7,8 @@
 #include "serial_client.h"
 #include "wb_registers.h"
 
+const std::string READ_FW_SIGNATURE_ERROR_ID = "com.wb.serial_driver.device.read_fw_signature_error";
+
 namespace RpcPortScan
 {
     class TRegisterReader
@@ -98,6 +100,12 @@ public:
 };
 
 typedef std::shared_ptr<TRPCPortScanRequest> PRPCPortScanRequest;
+
+//! Scans the port with the open port settings and answers via OnResult of the request
+void ExecRPCPortScanRequest(TPort& port,
+                            PRPCPortScanRequest rpcRequest,
+                            const std::list<PSerialDevice>& polledDevices,
+                            bool modbusTcp);
 
 class TRPCPortScanSerialClientTask: public ISerialClientTask
 {

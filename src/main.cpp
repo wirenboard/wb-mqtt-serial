@@ -18,6 +18,7 @@
 #include "device_template_generator.h"
 #include "file_utils.h"
 #include "port/serial_port.h"
+#include "rpc/rpc_bus_scan_handler.h"
 #include "rpc/rpc_config_change_handler.h"
 #include "rpc/rpc_config_handler.h"
 #include "rpc/rpc_device_handler.h"
@@ -269,6 +270,7 @@ int main(int argc, char* argv[])
                                                 serialDriverCore.GetTemplates(),
                                                 serialClientTaskRunner,
                                                 rpcServer);
+        TRPCBusScanHandler rpcBusScanHandler(serialDriverCore, serialClientTaskRunner, rpcServer, mqtt);
 
         // Register separate RPC server for non-blocking firmware update tasks
         auto fwUpdateRpcServer(WBMQTT::NewMqttRpcServer(mqtt, APP_NAME));
@@ -285,6 +287,7 @@ int main(int argc, char* argv[])
             serialDriverCore.Stop();
             configChangeRpcServer->Stop();
             rpcFwUpdateHandler->Stop();
+            rpcBusScanHandler.Stop();
         });
         WBMQTT::SignalHandling::SetOnTimeout(SERIAL_DRIVER_STOP_TIMEOUT_S, [&] {
             LOG(Error) << "Driver takes too long to stop. Exiting.";
