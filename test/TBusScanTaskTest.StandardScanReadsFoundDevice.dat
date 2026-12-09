@@ -1,0 +1,36 @@
+Open()
+ApplySerialPortSettings(9600 8N2)
+Sleep(5000)
+ExpectReadNoResponse()
+>> 2B 03 01 0E 00 02 A3 FE
+ResetSerialPortSettings()
+ApplySerialPortSettings(9600 8N2)
+Sleep(5000)
+ExpectRead()
+>> 2A 03 01 0E 00 02 A2 2F
+<< 2A 03 04 00 12 D6 87 DF 36
+Sleep(5000)
+ExpectRead()
+>> 2A 03 00 C8 00 14 C2 20
+<< 2A 03 28 00 57 00 42 00 4D 00 52 00 36 00 43 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 6B F2
+Sleep(5000)
+ExpectRead()
+>> 2A 03 01 22 00 0C E2 22
+<< 2A 03 18 00 6D 00 72 00 36 00 63 00 47 00 00 00 00 00 00 00 00 00 00 00 00 00 00 1B 1D
+Sleep(5000)
+ExpectRead()
+>> 2A 03 00 6E 00 01 E3 CC
+<< 2A 03 02 00 60 9C 6A
+Sleep(5000)
+ExpectRead()
+>> 2A 03 00 70 00 01 83 CA
+<< 2A 03 02 00 01 5D 82
+Sleep(5000)
+ExpectRead()
+>> 2A 03 00 6F 00 01 B2 0C
+<< 2A 03 02 00 00 9C 42
+Sleep(5000)
+ExpectRead()
+>> 2A 03 00 FA 00 10 62 2C
+<< 2A 03 20 00 31 00 2E 00 32 00 2E 00 33 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 3E 25
+ResetSerialPortSettings()

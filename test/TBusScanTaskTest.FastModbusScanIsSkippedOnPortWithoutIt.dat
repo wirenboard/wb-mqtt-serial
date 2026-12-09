@@ -1,0 +1,3 @@
+Open()
+ApplySerialPortSettings(9600 8N2)
+ResetSerialPortSettings()

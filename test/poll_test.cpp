@@ -139,6 +139,36 @@ namespace
             return ISerialClientTask::TRunResult::OK;
         }
     };
+
+    //! Takes several runs, every run takes time without port exchange
+    class TFakeSteppedSerialClientTask: public ISerialClientTask
+    {
+        WBMQTT::Testing::TLoggedFixture& Fixture;
+        TTimeMock& TimeMock;
+        size_t StepsCount;
+        size_t Step = 0;
+        microseconds Duration;
+
+    public:
+        TFakeSteppedSerialClientTask(WBMQTT::Testing::TLoggedFixture& fixture,
+                                     TTimeMock& timeMock,
+                                     size_t stepsCount,
+                                     microseconds duration)
+            : Fixture(fixture),
+              TimeMock(timeMock),
+              StepsCount(stepsCount),
+              Duration(duration)
+        {}
+
+        ISerialClientTask::TRunResult Run(PFeaturePort port,
+                                          TSerialClientDeviceAccessHandler& lastAccessedDevice,
+                                          const std::list<PSerialDevice>& polledDevices) override
+        {
+            Fixture.Emit() << ceil<microseconds>(TimeMock.GetTime().time_since_epoch()).count() << ": step " << ++Step;
+            TimeMock.AddTime(Duration);
+            return Step < StepsCount ? ISerialClientTask::TRunResult::CONTINUE : ISerialClientTask::TRunResult::OK;
+        }
+    };
 }
 
 class TPollTest: public TLoggedFixture, public TModbusExpectationsBase
@@ -1826,6 +1856,30 @@ TEST_F(TPollTest, SingleRPCIsExecutedImmediately)
     TimeMock.AddTime(100ms);
     SerialClient->AddTask(std::make_shared<TFakeSerialClientTask>(*this, TimeMock, "task", 20ms));
     EnqueueReadEvents(4ms);
+    SerialClientCycle();
+}
+
+TEST_F(TPollTest, SteppedTaskYieldsToPoll)
+{
+    // One register with read period 100ms, a task of 5 steps by 30ms
+    // 1. The steps run one after another till the poll is due, then the register is polled
+    // 2. When the poll is overdue, one step runs before it
+
+    Port->SetBaudRate(115200);
+    auto config = MakeDeviceConfig("device1", "1");
+    auto device = MakeDevice(config);
+    AddRegister(*device, 1, 100ms);
+    MakeSerialClient(device);
+
+    EnqueueReadHolding(1, 1, 1, 10ms);
+    SerialClientCycle();
+
+    SerialClient->AddTask(std::make_shared<TFakeSteppedSerialClientTask>(*this, TimeMock, 5, 30ms));
+    EnqueueReadHolding(1, 1, 1, 10ms);
+    SerialClientCycle();
+
+    TimeMock.AddTime(100ms);
+    EnqueueReadHolding(1, 1, 1, 10ms);
     SerialClientCycle();
 }
 

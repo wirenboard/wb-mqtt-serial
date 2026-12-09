@@ -1,0 +1,37 @@
+Open()
+ApplySerialPortSettings(9600 8N2)
+Sleep(4011)
+ScanStart()
+>> FD 60 01 09 F0
+<< FD 60 03 00 12 D6 87 2A E8 4C
+Sleep(5000)
+ExpectFastModbusRead()
+>> FD 60 08 00 12 D6 87 03 00 C8 00 14 59 A5
+<< FD 60 09 00 12 D6 87 03 28 00 57 00 42 00 4D 00 52 00 36 00 43 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 24 6B
+Sleep(5000)
+ExpectFastModbusRead()
+>> FD 60 08 00 12 D6 87 03 01 22 00 0C 79 A7
+<< FD 60 09 00 12 D6 87 03 18 00 6D 00 72 00 36 00 63 00 47 00 00 00 00 00 00 00 00 00 00 00 00 00 00 6E 74
+Sleep(5000)
+ExpectFastModbusRead()
+>> FD 60 08 00 12 D6 87 03 00 6E 00 01 78 49
+<< FD 60 09 00 12 D6 87 03 02 00 60 63 E0
+Sleep(5000)
+ExpectFastModbusRead()
+>> FD 60 08 00 12 D6 87 03 00 70 00 01 18 4F
+<< FD 60 09 00 12 D6 87 03 02 00 01 A2 08
+Sleep(5000)
+ExpectFastModbusRead()
+>> FD 60 08 00 12 D6 87 03 00 6F 00 01 29 89
+<< FD 60 09 00 12 D6 87 03 02 00 00 63 C8
+Sleep(5000)
+ExpectFastModbusRead()
+>> FD 60 08 00 12 D6 87 03 00 FA 00 10 F9 A9
+<< FD 60 09 00 12 D6 87 03 20 00 31 00 2E 00 32 00 2E 00 33 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 38
+ResetSerialPortSettings()
+ApplySerialPortSettings(9600 8N2)
+Sleep(4011)
+ScanNext()
+>> FD 60 02 49 F1
+<< FD 60 04 C9 F3
+ResetSerialPortSettings()

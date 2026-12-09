@@ -1,0 +1,28 @@
+Open()
+0: Cycle
+Sleep(1000)
+EnqueueReadHolding()
+>> 01 03 00 01 00 01 D5 CA
+<< 01 03 02 00 00 B8 44
+11000: <modbus:1:(type 0): 1>
+11000: Cycle end
+
+11000: Cycle
+11000: step 1
+41000: step 2
+71000: step 3
+EnqueueReadHolding()
+>> 01 03 00 01 00 01 D5 CA
+<< 01 03 02 00 00 B8 44
+111000: <modbus:1:(type 0): 1>
+111000: Cycle end
+
+211000: Cycle
+211000: step 4
+EnqueueReadHolding()
+>> 01 03 00 01 00 01 D5 CA
+<< 01 03 02 00 00 B8 44
+251000: <modbus:1:(type 0): 1>
+251000: Cycle end
+
+Close()
