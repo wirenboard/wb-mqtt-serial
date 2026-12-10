@@ -1,3 +1,15 @@
+wb-mqtt-serial (2.302.0) stable; urgency=medium
+
+  * WB-MAO4 fw 2.9 template: add the input mode "PWM Measurement" (boards
+    since v.2.9E) with the duty cycle and frequency channels
+  * WB-MAO4-20mA fw 2.9 template: add the input mode "PWM Measurement" with
+    the duty cycle and frequency channels
+  * New WB-MCM8 fw 1.12 template: the input mode "Counting and PWM
+    measurement" (boards since v.1.1H); the input mode and the channels of
+    an input taken by an encoder are hidden
+
+ -- Maxim Toropov <maxim.toropov@wirenboard.com>  Tue, 08 Dec 2026 10:36:16 +0300
+
 wb-mqtt-serial (2.301.0) stable; urgency=medium
 
   * WB-MR and WB-MRWM2 templates: add the "Set Separately For Each Output" option of the
