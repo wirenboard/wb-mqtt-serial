@@ -1,13 +1,7 @@
 wb-mqtt-serial (2.302.1) stable; urgency=medium
 
-  * Saifuli MTDX62-MB template: fix the settings group warning (address,
-    baud rate and parity take effect without restart), add a hint to
-    "Proactively Report Data", fix the parity default and typos
-  * Saifuli MTDX62-MB template: use the value type with lx units instead of
-    the deprecated lux type for illuminance, add units to the distance and
-    delay channels and to the light threshold and reporting interval
-    titles, fix the casing of the option titles, remove the parentheses
-    from the Russian titles of the maximum and minimum distance
+  * Saifuli MTDX62-MB template: fix texts and units, use the value type
+    with lx units for illuminance
 
  -- Ilya Tikhonyuk <ilya.tikhonyuk@wirenboard.com>  Mon, 14 Dec 2026 12:26:52 +0300
 

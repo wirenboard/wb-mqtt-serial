@@ -68,9 +68,9 @@
           2
         ],
         "enum_titles": [
-          "none",
-          "odd",
-          "even"
+          "N",
+          "O",
+          "E"
         ],
         "default": 0,
         "group": "settings",
@@ -283,9 +283,6 @@
         "device_id": "Modbus Slave ID",
         "baud_rate": "Baudrate",
         "parity": "Parity",
-        "none": "None",
-        "odd": "Odd",
-        "even": "Even",
         "proactively_report_data": "Proactively Report Data",
         "proactively_report_data_description": "The sensor transmits data to the bus by itself at the reporting interval. Do not enable on a bus shared with other devices",
         "reporting": "Reporting",
@@ -307,7 +304,7 @@
         "selftest failed": "Сбой теста",
         "other fault": "Ошибка",
         "radar malfunction": "Сбой радара",
-        "rs485 malfunction": "Сбой соединения",
+        "rs485 malfunction": "Сбой RS485",
         "both comm failed": "Сбой RS485 и радара",
         "detection_distance": "Максимальное расстояние",
         "detection_shielding_distance": "Минимальное расстояние",
@@ -319,9 +316,6 @@
         "device_id": "Modbus-адрес датчика",
         "baud_rate": "Скорость обмена",
         "parity": "Контроль четности",
-        "none": "Нет контроля",
-        "odd": "Нечетные",
-        "even": "Четные",
         "proactively_report_data": "Упреждающий опрос",
         "proactively_report_data_description": "Датчик сам передает данные в линию с периодом отчетов. Не включайте на шине с другими устройствами",
         "reporting": "Использовать",
