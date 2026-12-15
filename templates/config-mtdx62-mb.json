@@ -68,11 +68,11 @@
           2
         ],
         "enum_titles": [
-          "none",
-          "odd",
-          "even"
+          "N",
+          "O",
+          "E"
         ],
-        "defailt": 0,
+        "default": 0,
         "group": "settings",
         "order": 3
       },
@@ -91,14 +91,14 @@
         ],
         "default": 2,
         "group": "settings",
-        "order": 4
+        "order": 4,
+        "description": "proactively_report_data_description"
       },
       {
         "title": "light_threshold",
         "id": "light_threshold",
         "reg_type": "holding",
         "address": "0x0B",
-        "unit": "lux",
         "scale": 0.1,
         "min": 0,
         "max": 4200,
@@ -112,7 +112,6 @@
         "id": "reporting_interval",
         "reg_type": "holding",
         "address": "0x0C",
-        "unit": "sec",
         "scale": 1,
         "min": 1,
         "max": 36000,
@@ -134,9 +133,10 @@
         "name": "illuminance",
         "reg_type": "input",
         "address": "0x01",
-        "type": "lux",
+        "type": "value",
         "format": "s16",
         "scale": 0.1,
+        "units": "lx",
         "group": "general"
       },
       {
@@ -146,6 +146,7 @@
         "type": "value",
         "format": "s16",
         "scale": 0.01,
+        "units": "m",
         "group": "general"
       },
       {
@@ -181,6 +182,7 @@
         "type": "value",
         "group": "general",
         "scale": 0.01,
+        "units": "m",
         "min": 0.6,
         "max": 10,
         "default": 6
@@ -192,6 +194,7 @@
         "type": "value",
         "group": "general",
         "scale": 0.01,
+        "units": "m",
         "min": 0.6,
         "max": 10,
         "default": 0.6
@@ -203,6 +206,7 @@
         "type": "value",
         "group": "general",
         "scale": 0.01,
+        "units": "s",
         "min": 0.1,
         "max": 5,
         "default": 0.1
@@ -214,6 +218,7 @@
         "type": "value",
         "group": "general",
         "scale": 1,
+        "units": "s",
         "min": 5,
         "max": 1500,
         "default": 30
@@ -245,6 +250,7 @@
         "type": "value",
         "group": "general",
         "scale": 0.01,
+        "units": "m",
         "min": 0,
         "max": 10,
         "default": 0.6
@@ -252,8 +258,8 @@
     ],
     "translations": {
       "en": {
-        "mtdx62_title": "Saifuli MTDX62-MB (presense detector)",
-        "warning": "Before changing the parameters, make sure that the connection to the device is established. You will need to restart your device to apply the new settings.",
+        "mtdx62_title": "Saifuli MTDX62-MB (presence detector)",
+        "warning": "The Modbus address, baud rate and parity take effect immediately after writing, no restart is needed. After changing them, set the new device address or the same port settings, otherwise the connection will be lost",
         "general": "General",
         "settings": "Settings",
         "presence_status": "Presence Detected",
@@ -261,12 +267,12 @@
         "target_distance": "Target Distance",
         "device_status": "Device Status",
         "selftest in progress": "Selftest In Progress",
-        "selftest succesfull": "Selftest Succesfull",
+        "selftest succesfull": "Selftest Successful",
         "selftest failed": "Selftest Failed",
         "other fault": "Other Fault",
         "radar malfunction": "Radar Malfunction",
         "rs485 malfunction": "RS485 Malfunction",
-        "both comm failed": "Radar and RS485 malfunction",
+        "both comm failed": "Radar And RS485 Malfunction",
         "detection_distance": "Detection Distance",
         "detection_shielding_distance": "Detection Shielding Distance",
         "admission_confirmation_delay": "Admission Confirmation Delay",
@@ -277,33 +283,31 @@
         "device_id": "Modbus Slave ID",
         "baud_rate": "Baudrate",
         "parity": "Parity",
-        "none": "none",
-        "odd": "odd",
-        "even": "even",
         "proactively_report_data": "Proactively Report Data",
-        "reporting": "reporting",
-        "not reporting": "not reporting",
-        "light_threshold": "Light Threshold (0-off)",
-        "reporting_interval": "Reporting Interval"
+        "proactively_report_data_description": "The sensor transmits data to the bus by itself at the reporting interval. Do not enable on a bus shared with other devices",
+        "reporting": "Reporting",
+        "not reporting": "Not Reporting",
+        "light_threshold": "Light Threshold (lx)",
+        "reporting_interval": "Reporting Interval (s)"
       },
       "ru": {
         "mtdx62_title": "Saifuli MTDX62-MB (датчик присутствия)",
-        "warning": "Перед изменением параметров убедитесь, что связь с устройством установлена. Для применения новых настроек потребуется выполнить перезагрузку устройства.",
+        "warning": "Адрес, скорость и контроль четности датчик применяет сразу после записи, перезагрузка не нужна. После их изменения укажите новый адрес устройства или такие же настройки порта, иначе связь пропадет",
         "general": "Общее",
         "settings": "Настройки",
         "presence_status": "Есть присутствие",
         "illuminance": "Освещенность",
         "target_distance": "Дистанция",
         "device_status": "Статус датчика",
-        "selftest in progress": "идет тест",
-        "selftest succesfull": "тест пройден",
-        "selftest failed": "сбой теста",
-        "other fault": "ошибка",
-        "radar malfunction": "сбой радара",
-        "rs485 malfunction": "сбой соединения",
-        "both comm failed": "сбой rs485 и радара",
-        "detection_distance": "Расстояние (макс)",
-        "detection_shielding_distance": "Расстояние (мин)",
+        "selftest in progress": "Идет тест",
+        "selftest succesfull": "Тест пройден",
+        "selftest failed": "Сбой теста",
+        "other fault": "Ошибка",
+        "radar malfunction": "Сбой радара",
+        "rs485 malfunction": "Сбой RS485",
+        "both comm failed": "Сбой RS485 и радара",
+        "detection_distance": "Максимальное расстояние",
+        "detection_shielding_distance": "Минимальное расстояние",
         "admission_confirmation_delay": "Задержка обнаружения присутствия",
         "departure_disappearance_delay": "Задержка определения отсутствия",
         "trigger_sensitivity": "Чувствительность",
@@ -312,14 +316,12 @@
         "device_id": "Modbus-адрес датчика",
         "baud_rate": "Скорость обмена",
         "parity": "Контроль четности",
-        "none": "нет контроля",
-        "odd": "нечетные",
-        "even": "четные",
         "proactively_report_data": "Упреждающий опрос",
-        "reporting": "использовать",
-        "not reporting": "не использовать",
-        "light_threshold": "Порог освещенности",
-        "reporting_interval": "Период отчетов",
+        "proactively_report_data_description": "Датчик сам передает данные в линию с периодом отчетов. Не включайте на шине с другими устройствами",
+        "reporting": "Использовать",
+        "not reporting": "Не использовать",
+        "light_threshold": "Порог освещенности (лк)",
+        "reporting_interval": "Период отчетов (с)",
         "0 to turn off": "0 - выкл"
       }
     }

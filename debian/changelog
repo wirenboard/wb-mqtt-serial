@@ -1,3 +1,10 @@
+wb-mqtt-serial (2.302.1) stable; urgency=medium
+
+  * Saifuli MTDX62-MB template: fix texts and units, use the value type
+    with lx units for illuminance
+
+ -- Ilya Tikhonyuk <ilya.tikhonyuk@wirenboard.com>  Mon, 14 Dec 2026 12:26:52 +0300
+
 wb-mqtt-serial (2.302.0) stable; urgency=medium
 
   * WB-MAO4 fw 2.9 template: add the input mode "PWM Measurement" (boards
