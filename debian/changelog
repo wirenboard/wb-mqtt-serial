@@ -1,3 +1,156 @@
+wb-mqtt-serial (2.302.1) stable; urgency=medium
+
+  * Saifuli MTDX62-MB template: fix texts and units, use the value type
+    with lx units for illuminance
+
+ -- Ilya Tikhonyuk <ilya.tikhonyuk@wirenboard.com>  Mon, 14 Dec 2026 12:26:52 +0300
+
+wb-mqtt-serial (2.302.0) stable; urgency=medium
+
+  * WB-MAO4 fw 2.9 template: add the input mode "PWM Measurement" (boards
+    since v.2.9E) with the duty cycle and frequency channels
+  * WB-MAO4-20mA fw 2.9 template: add the input mode "PWM Measurement" with
+    the duty cycle and frequency channels
+  * New WB-MCM8 fw 1.12 template: the input mode "Counting and PWM
+    measurement" (boards since v.1.1H); the input mode and the channels of
+    an input taken by an encoder are hidden
+
+ -- Maxim Toropov <maxim.toropov@wirenboard.com>  Tue, 08 Dec 2026 10:36:16 +0300
+
+wb-mqtt-serial (2.301.0) stable; urgency=medium
+
+  * WB-MR and WB-MRWM2 templates: add the "Set Separately For Each Output" option of the
+    power-on command and the power-on command of each output with the same
+    options
+  * WB-MR and WB-MRWM2 templates: name the options of the safe mode action of each output
+    like the options of the per-output power-on command
+  * WB-MWAC v.2, WB-MIR, WB-MSW templates: use the same title and description of
+    the safety poll timeout as the other templates
+
+ -- Ilia Skochilov <ilia.skochilov@wirenboard.com>  Fri, 04 Dec 2026 09:07:03 +0300
+
+wb-mqtt-serial (2.300.2) stable; urgency=medium
+
+  * Fix Dooya 82 Voltage switch register address (0x27 -> 0x28)
+
+ -- Alexander Kuznetsov <alexander.kuznetsov@wirenboard.com>  Thu, 03 Dec 2026 12:00:00 +0300
+
+wb-mqtt-serial (2.300.1) stable; urgency=medium
+
+  * Fix device/Load RPC failing on an empty string register value
+
+ -- Ilya Titov <ilya.titov@wirenboard.com>  Wed, 02 Dec 2026 10:15:00 +0300
+
+wb-mqtt-serial (2.300.0) stable; urgency=medium
+
+  * Add Ridan R-KI 230 (fw 1.5-2.2) temperature controller template
+
+ -- Ilya Tikhonyuk <ilya.tikhonyuk@wirenboard.com>  Fri, 27 Nov 2026 12:00:00 +0300
+
+wb-mqtt-serial (2.299.2) stable; urgency=medium
+
+  * Update LICENSE: Wiren Board as the copyright holder,
+    2014 as the first publication year, use restricted to Wiren Board equipment
+
+ -- Ekaterina Volkova <ekaterina.volkova@wirenboard.com>  Thu, 26 Nov 2026 18:14:18 +0300
+
+wb-mqtt-serial (2.299.1) stable; urgency=medium
+
+  * Fix default config for Wiren Board 8.4
+
+ -- Nikolay Korotkiy <nikolay.korotkiy@wirenboard.com>  Thu, 26 Nov 2026 13:30:00 +0400
+
+wb-mqtt-serial (2.299.0) stable; urgency=medium
+
+  * Add allowed_values to template parameters
+  * Update WB-MR templates
+
+ -- Ilya Titov <ilya.titov@wirenboard.com>  Thu, 26 Nov 2026 11:26:07 +0300
+
+wb-mqtt-serial (2.298.0) stable; urgency=medium
+
+  * Add device_id parameter to fw-update/GetFirmwareInfo RPC
+
+ -- Ilya Titov <ilya.titov@wirenboard.com>  Tue, 24 Nov 2026 19:31:34 +0300
+
+wb-mqtt-serial (2.297.3) stable; urgency=medium
+
+  * Faster polling of MTDX62-MB, the presence channel updates without
+    a delay of several seconds
+
+ -- Petr Krasnoshchekov <petr.krasnoshchekov@wirenboard.com>  Tue, 24 Nov 2026 14:21:59 +0500
+
+wb-mqtt-serial (2.297.2) stable; urgency=medium
+
+  * Custom channels in the web interface: the string size field is shown for
+    the string8 format too
+
+ -- Petr Krasnoshchekov <petr.krasnoshchekov@wirenboard.com>  Tue, 24 Nov 2026 11:00:00 +0500
+
+wb-mqtt-serial (2.297.1) stable; urgency=medium
+
+  * WB-MWAC template: in the leakage sensor input mode only the action on
+    contact closure is offered, the firmware performs no action on contact
+    opening in this mode since 1.21.0; the actions are in their own group
+    "Actions When Sensor Is Triggered"
+  * WB-MWAC template: the legacy input mode register 5 is no longer written
+    on connect: the firmware has no legacy mode since 1.21.0 and no register
+    since 1.26.0, the write failed with a warning in the log
+  * WB-MR, WB-MRWM2, WB-MWAC templates: a parameter or channel common to
+    these devices has the same name in all of them (input modes, press and
+    debounce settings, output actions, safety mode and power-on settings,
+    input counter and frequency channels), English names are in Title Case,
+    "Shortlong Press" is "Short Then Long Press"
+  * WB-MRWM2, WB-MWAC templates: output actions are named as in WB-MR
+    ("No Action", "Turn Off", "Turn On", "Toggle"); in WB-MWAC v.2 the
+    Russian action names no longer read as output states
+  * WB-MWAC templates: input modes 4 and 6 are named as in WB-MR, mode 5 of
+    WB-MWAC is "Leakage Sensor" as in WB-MWAC v.2, "Safety Timer" is
+    "Safety Poll Timeout" as in WB-MR; recommended values are removed from
+    the descriptions, the factory value is the parameter default
+
+ -- Ilia Skochilov <ilia.skochilov@wirenboard.com>  Mon, 23 Nov 2026 16:01:38 +0300
+
+wb-mqtt-serial (2.297.0) stable; urgency=medium
+
+  * WB-LED and WB-MRGBW-D fw 3.8 templates: add the input actions "Enable all
+    channels", "Enable all channels and set brightness" and "Enable ... and set
+    brightness" with a brightness for each press type (holding 1800+, firmware
+    3.10.0) as fw variants of the action parameters; a WB-LED switch can also
+    turn on all channels
+  * WB-MDM3 fw 2.12 template: add the input action "Turn On and Set
+    Brightness" with a brightness for each press type (holding 1800+,
+    firmware 2.13.0) as an fw variant of the action parameters
+  * WB-MAO4 and WB-MAO4-20mA fw 2.9 templates: add the input action "Turn On
+    and Set Level" with a level for each press type (holding 1800+, firmware
+    2.11.0) as an fw variant of the action parameters
+
+ -- Nikolay Oleinik <nikolay.oleinik@wirenboard.com>  Mon, 23 Nov 2026 16:58:55 +0700
+
+wb-mqtt-serial (2.296.0) stable; urgency=medium
+
+  * Add Ridan R-KI 230 (fw 2.3) temperature controller template
+
+ -- Ilya Tikhonyuk <ilya.tikhonyuk@wirenboard.com>  Fri, 20 Nov 2026 13:04:21 +0300
+
+wb-mqtt-serial (2.295.1) stable; urgency=medium
+
+  * Fix tests with libwbmqtt1 5.11.0
+
+ -- Nikolay Korotkiy <nikolay.korotkiy@wirenboard.com>  Thu, 19 Nov 2026 16:00:00 +0400
+
+wb-mqtt-serial (2.295.0) stable; urgency=medium
+
+  * Add firmware signature and serial number to fw-update/GetFirmwareInfo RPC response
+
+ -- Ilya Titov <ilya.titov@wirenboard.com>  Thu, 19 Nov 2026 14:02:26 +0300
+
+wb-mqtt-serial (2.294.0) stable; urgency=medium
+
+  * Report channel read errors for device/Load RPC
+
+ -- Ilya Titov <ilya.titov@wirenboard.com>  Fri, 13 Nov 2026 12:22:42 +0300
+ 
 wb-mqtt-serial (2.293.4) stable; urgency=medium
 
   * ONOKOM templates update (external contribution):
@@ -6,13 +159,13 @@ wb-mqtt-serial (2.293.4) stable; urgency=medium
     - add "readonly: false" to IDU channels for vrf templates
     - add default values to group parameters
 
- -- external contributor: zwg3 <zwg.work.mail@gmail.com>  Wed, 13 Nov 2026 14:20:09 +0300
+ -- external contributor: zwg3 <zwg.work.mail@gmail.com>  Wed, 13 Nov 2026 12:20:09 +0300
 
 wb-mqtt-serial (2.293.3) stable; urgency=medium
 
   * Add the expected exchange log for the firmware restore error test
 
- -- Ilya Titov <ilya.titov@wirenboard.com>  Fri, 13 Nov 2026 13:00:00 +0300
+ -- Ilya Titov <ilya.titov@wirenboard.com>  Fri, 13 Nov 2026 12:15:00 +0300
 
 wb-mqtt-serial (2.293.2) stable; urgency=medium
 
