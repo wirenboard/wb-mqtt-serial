@@ -28723,6 +28723,8 @@ WB-MWAC
 	S3 Freq  =>  S3 Freq
 	Serial  =>  Serial
 	Uptime  =>  Uptime
+	actuator1_close  =>  actuator1_close
+	actuator1_open  =>  actuator1_open
 WB-MWAC-v2
 	Battery State (2 - good, 1 - normal, 0 - replacement required), measured at module startup  =>  Battery State
 	Cleaning Mode  =>  Cleaning Mode
