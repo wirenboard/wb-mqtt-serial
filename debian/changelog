@@ -1,3 +1,22 @@
+wb-mqtt-serial (2.303.0) stable; urgency=medium
+
+  * WB-MWAC v.2 template: add the actuator power auto off (firmware 1.29.0
+    and later): outputs K1 and K2 drive one actuator, one output selects the
+    direction, the other one supplies the power for the set opening or
+    closing time; the actuator is controlled by the "Actuator 1 Open" and
+    "Actuator 1 Close" channels
+  * WB-MWAC v.2 template: in the actuator mode outputs K1 and K2 are
+    read-only, the settings and the input actions of the control output are
+    named after the actuator, the settings of the power output and the
+    antiseize cycle duration are hidden
+  * WB-MWAC v.2 template: the channels of outputs K1 and K2 are named
+    "Command K1" and "Command K2", as in the WB-MR templates: they show the
+    command of the output, not the relay state
+  * WB-MWAC v.2 template: name the water counter taken into account by the
+    antiseize protection in the description of each output
+
+ -- Ilia Skochilov <ilia.skochilov@wirenboard.com>  Mon, 21 Dec 2026 09:59:55 +0300
+
 wb-mqtt-serial (2.302.2) stable; urgency=medium
 
   * ONOKOM templates update (external contribution):

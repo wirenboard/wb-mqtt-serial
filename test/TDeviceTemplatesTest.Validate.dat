@@ -28857,6 +28857,8 @@ WB-MWAC-v2 ver2
 	P2 Volume  =>  P2 Volume
 	Serial  =>  Serial
 	Uptime  =>  Uptime
+	actuator1_close  =>  actuator1_close
+	actuator1_open  =>  actuator1_open
 	iVout Overloaded  =>  iVout Overloaded
 WBE2-I-EBUS
 	Boiler Outdoor Temperature Sensor  =>  Boiler Outdoor Temperature Sensor
