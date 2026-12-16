@@ -69,6 +69,8 @@ const auto PROTOCOL_SCHEMAS_DIR = "/usr/share/wb-mqtt-serial/protocols";
 
 const auto SERIAL_DRIVER_STOP_TIMEOUT_S = chrono::seconds(60);
 
+const int EXIT_INVALIDARGUMENT = 2; // Invalid arguments, MQTT credentials refused by the broker too
+
 namespace
 {
     void PrintStartupInfo()
@@ -138,7 +140,7 @@ namespace
         }
         cout << "Invalid -d parameter value " << optarg << endl;
         PrintUsage();
-        exit(2);
+        exit(EXIT_INVALIDARGUMENT);
     }
 
     void ParseCommadLine(int argc, char* argv[], WBMQTT::TMosquittoMqttConfig& mqttConfig, string& customConfig)
@@ -180,7 +182,7 @@ namespace
                 default:
                     PrintStartupInfo();
                     PrintUsage();
-                    exit(2);
+                    exit(EXIT_INVALIDARGUMENT);
             }
         }
 
@@ -292,9 +294,12 @@ int main(int argc, char* argv[])
         });
         WBMQTT::SignalHandling::Start();
         WBMQTT::SignalHandling::Wait();
+    } catch (const WBMQTT::TMqttAuthException& e) {
+        LOG(Error) << "FATAL: " << e.what();
+        return EXIT_INVALIDARGUMENT;
     } catch (const exception& e) {
         LOG(Error) << "FATAL: " << e.what();
-        return 1;
+        return EXIT_FAILURE;
     }
-    return 0;
+    return EXIT_SUCCESS;
 }
