@@ -89,6 +89,7 @@
                 "format": "u32",
                 "scale": 1.52588e-7,
                 "round_to": 0.001,
+                "error_value": "0xFFFFFFFF",
                 "group": "measured_values"
             },
             {
@@ -113,6 +114,7 @@
                 "scale": 0.01,
                 "round_to": 0.01,
                 "word_order": "little_endian",
+                "error_value": "0x7FFFFFFF",
                 "group": "measured_values"
             },
             {
@@ -125,6 +127,7 @@
                 "scale": 0.01,
                 "round_to": 0.01,
                 "word_order": "little_endian",
+                "error_value": "0x7FFFFFFF",
                 "group": "measured_values",
                 "enabled": false
             },
@@ -138,6 +141,7 @@
                 "format": "u32",
                 "scale": 1.52588e-7,
                 "round_to": 0.001,
+                "error_value": "0xFFFFFFFF",
                 "group": "measured_values"
             },
             {
@@ -162,6 +166,7 @@
                 "scale": 0.01,
                 "round_to": 0.01,
                 "word_order": "little_endian",
+                "error_value": "0x7FFFFFFF",
                 "group": "measured_values"
             },
             {
@@ -174,6 +179,7 @@
                 "scale": 0.01,
                 "round_to": 0.01,
                 "word_order": "little_endian",
+                "error_value": "0x7FFFFFFF",
                 "group": "measured_values",
                 "enabled": false
             },
@@ -187,6 +193,7 @@
                 "format": "u32",
                 "scale": 1.52588e-7,
                 "round_to": 0.001,
+                "error_value": "0xFFFFFFFF",
                 "group": "measured_values"
             },
             {
@@ -211,6 +218,7 @@
                 "scale": 0.01,
                 "round_to": 0.01,
                 "word_order": "little_endian",
+                "error_value": "0x7FFFFFFF",
                 "group": "measured_values"
             },
             {
@@ -223,6 +231,7 @@
                 "scale": 0.01,
                 "round_to": 0.01,
                 "word_order": "little_endian",
+                "error_value": "0x7FFFFFFF",
                 "group": "measured_values",
                 "enabled": false
             },

@@ -8,6 +8,12 @@ wb-mqtt-serial (2.299.2) stable; urgency=medium
     device has them from the factory
   * WB-MAP: the same Russian names for the peak and three-phase total
     channels in the MAP3E, MAP3ET, MAP3EV, MAP6S and MAP12E templates
+  * WB-MAP: the voltage channels of the MAP3EV, MAP3H, MAP6S and MAP12H
+    templates and the voltage peak channels of the MAP3EV template show an
+    error when the device sends the error value, as in the MAP3E, MAP3ET
+    and MAP12E templates; before, the voltage showed 655.35 V. Since
+    firmware 2.16.0 the device sends it when it could not read its settings
+    from memory at startup
 
  -- Ilia Skochilov <ilia.skochilov@wirenboard.com>  Thu, 26 Nov 2026 12:47:29 +0300
 

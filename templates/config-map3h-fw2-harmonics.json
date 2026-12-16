@@ -152,6 +152,7 @@
                 "format": "u32",
                 "scale": 1.52588e-7,
                 "round_to": 0.001,
+                "error_value": "0xFFFFFFFF",
                 "group": "l1"
             },
             {
@@ -204,6 +205,7 @@
                 "format": "u32",
                 "scale": 1.52588e-7,
                 "round_to": 0.001,
+                "error_value": "0xFFFFFFFF",
                 "group": "l2"
             },
             {
@@ -256,6 +258,7 @@
                 "format": "u32",
                 "scale": 1.52588e-7,
                 "round_to": 0.001,
+                "error_value": "0xFFFFFFFF",
                 "group": "l3"
             },
             {

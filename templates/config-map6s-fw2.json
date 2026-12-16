@@ -1383,6 +1383,7 @@
                 "format": "u16",
                 "scale": 0.01,
                 "round_to": 0.01,
+                "error_value": "0xFFFF",
                 "group": "general"
             },
             {
