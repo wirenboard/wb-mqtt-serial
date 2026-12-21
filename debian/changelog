@@ -1,3 +1,13 @@
+wb-mqtt-serial (2.302.4) stable; urgency=medium
+
+  * Log the result of reading the configuration and why the ports are not
+    polled when the service serves RPC requests only
+  * Exit with code 2 on an invalid -p or -d value and when the MQTT broker
+    refuses the credentials, systemd does not restart the service on exit
+    code 2
+
+ -- Nikolay Korotkiy <nikolay.korotkiy@wirenboard.com>  Tue, 22 Dec 2026 01:56:27 +0400
+
 wb-mqtt-serial (2.302.3) stable; urgency=medium
 
   * WB-MAP: the CT turns parameters are limited to 39000

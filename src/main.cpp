@@ -69,6 +69,8 @@ const auto PROTOCOL_SCHEMAS_DIR = "/usr/share/wb-mqtt-serial/protocols";
 
 const auto SERIAL_DRIVER_STOP_TIMEOUT_S = chrono::seconds(60);
 
+const int EXIT_INVALIDARGUMENT = 2;
+
 namespace
 {
     void PrintStartupInfo()
@@ -101,44 +103,50 @@ namespace
              << "  -v                 Print the version" << endl;
     }
 
-    void SetDebugLevel(const char* optarg)
+    int ParseIntOption(char option, const char* value, int min, int max)
     {
         try {
-            auto debugLevel = stoi(optarg);
-            switch (debugLevel) {
-                case 0:
-                    return;
-                case -1:
-                    Info.SetEnabled(false);
-                    return;
-
-                case -2:
-                    WBMQTT::Info.SetEnabled(false);
-                    return;
-
-                case -3:
-                    WBMQTT::Info.SetEnabled(false);
-                    Info.SetEnabled(false);
-                    return;
-
-                case 1:
-                    Debug.SetEnabled(true);
-                    return;
-
-                case 2:
-                    WBMQTT::Debug.SetEnabled(true);
-                    return;
-
-                case 3:
-                    WBMQTT::Debug.SetEnabled(true);
-                    Debug.SetEnabled(true);
-                    return;
+            size_t pos = 0;
+            auto res = stoi(value, &pos);
+            if (value[pos] == '\0' && res >= min && res <= max) {
+                return res;
             }
-        } catch (...) {
+        } catch (const std::exception&) {
         }
-        cout << "Invalid -d parameter value " << optarg << endl;
+        cout << "Invalid -" << option << " parameter value " << value << endl;
         PrintUsage();
-        exit(2);
+        exit(EXIT_INVALIDARGUMENT);
+    }
+
+    void SetDebugLevel(const char* optarg)
+    {
+        switch (ParseIntOption('d', optarg, -3, 3)) {
+            case -1:
+                Info.SetEnabled(false);
+                break;
+
+            case -2:
+                WBMQTT::Info.SetEnabled(false);
+                break;
+
+            case -3:
+                WBMQTT::Info.SetEnabled(false);
+                Info.SetEnabled(false);
+                break;
+
+            case 1:
+                Debug.SetEnabled(true);
+                break;
+
+            case 2:
+                WBMQTT::Debug.SetEnabled(true);
+                break;
+
+            case 3:
+                WBMQTT::Debug.SetEnabled(true);
+                Debug.SetEnabled(true);
+                break;
+        }
     }
 
     void ParseCommadLine(int argc, char* argv[], WBMQTT::TMosquittoMqttConfig& mqttConfig, string& customConfig)
@@ -154,7 +162,7 @@ namespace
                     customConfig = optarg;
                     break;
                 case 'p':
-                    mqttConfig.Port = stoi(optarg);
+                    mqttConfig.Port = ParseIntOption('p', optarg, 0, 65535);
                     break;
                 case 'h':
                 case 'H': // backward compatibility
@@ -180,7 +188,7 @@ namespace
                 default:
                     PrintStartupInfo();
                     PrintUsage();
-                    exit(2);
+                    exit(EXIT_INVALIDARGUMENT);
             }
         }
 
@@ -292,9 +300,12 @@ int main(int argc, char* argv[])
         });
         WBMQTT::SignalHandling::Start();
         WBMQTT::SignalHandling::Wait();
+    } catch (const WBMQTT::TMqttAuthException& e) {
+        LOG(Error) << "FATAL: " << e.what();
+        return EXIT_INVALIDARGUMENT;
     } catch (const exception& e) {
         LOG(Error) << "FATAL: " << e.what();
-        return 1;
+        return EXIT_FAILURE;
     }
-    return 0;
+    return EXIT_SUCCESS;
 }
