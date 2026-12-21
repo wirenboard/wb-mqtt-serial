@@ -127,7 +127,6 @@
             },
             {
                 "title": "Safe State",
-                "description": "outputs_safe_state_description",
                 "id": "gg_outputs_safe_state",
                 "group": "outputs"
             },
@@ -171,6 +170,7 @@
             {
                 "title": "Inputs Control In Safety Mode",
                 "id": "gg_safety_input_control",
+                "description": "inputs_control_in_safety_mode_description",
                 "group": "g_safety"
             },
             {
@@ -506,11 +506,11 @@
                 "enum": [96, 192, 384, 576, 1152],
                 "default": 96,
                 "enum_titles": [
-                    "9600",
-                    "19200",
-                    "38400",
-                    "57600",
-                    "115200"
+                    "9600 bps",
+                    "19200 bps",
+                    "38400 bps",
+                    "57600 bps",
+                    "115200 bps"
                 ],
                 "group": "general",
                 "order": 1
@@ -833,7 +833,8 @@
                 "name": "Uptime",
                 "reg_type": "input",
                 "address": 104,
-                "type": "text",
+                "type": "value",
+                "units": "s",
                 "format": "u32",
                 "enabled": false,
                 "group": "hw_info"
@@ -864,7 +865,7 @@
                 "FW Version": "Firmware Version",
                 "WB-MWAC_template_title": "WB-MWAC (water leak and meters controller)",
                 "baud_rate_description": "Make sure that communication with device is established before changing this parameter. Select required baud rate, save configuration and then change port baud rate to the same value.",
-                "Uptime": "Uptime (s)",
+                "Uptime": "Uptime",
                 "Input Voltage": "Supply Voltage",
 
                 {% for in_num in range(1, INPUTS_NUMBER + 1) -%}
@@ -901,8 +902,8 @@
                 "{{ on_close[0] }} / {{ on_open[0] }}": "{{ ACTION_TITLES_EN.get(on_close[0], on_close[0]) }} / {{ ACTION_TITLES_EN.get(on_open[0], on_open[0]) }}",
                 {% endfor -%}
 
-                "outputs_safe_state_description": "State for safe mode and \"Action After Power On\" settings.",
                 "poll_timeout_description": "Time in seconds without modbus polling before activation safety mode. Actions in safety mode are configured using appropriate parameters",
+                "inputs_control_in_safety_mode_description": "Does not affect \"Leakage Sensor\" mode",
                 "buzzer_beep_duration_description": "0 - without timeout",
 
                 "debounce_description": "For press detection must be 5-10 times less than second press waiting time. Adds a delay to the response to presses",
@@ -992,7 +993,7 @@
                 "Serial": "Серийный номер",
                 "FW Version": "Версия прошивки",
                 "Input Voltage": "Напряжение питания",
-                "Uptime": "Время работы с момента включения (с)",
+                "Uptime": "Время работы с момента включения",
                 "MCU Temperature": "Температура МК",
                 "MCU Voltage": "Напряжение питания МК",
 
@@ -1006,13 +1007,13 @@
                 "Safety Mode": "Безопасный режим",
                 "Safety Behaviour": "Действие в безопасном режиме",
                 "Safety Poll Timeout (s)": "Таймаут потери связи (с)",
-                "outputs_safe_state_description": "Состояние для безопасного режима и настройки \"Действие при подаче питания\".",
                 "poll_timeout_description": "Время отсутствия опроса в секундах, после которого будет активирован безопасный режим. Действия в безопасном режиме настраиваются отдельно",
                 "Inputs Control In Safety Mode": "Управление с входов в безопасном режиме",
+                "inputs_control_in_safety_mode_description": "Не влияет на режим \"Датчик протечки\"",
                 "Don't Change": "Не блокировать",
                 "Disable In Safety Mode": "Блокировать в безопасном режиме",
                 "Enable Only In Safety Mode": "Разрешить только в безопасном режиме",
-                "buzzer_beep_duration_description": "0 — без таймаута",
+                "buzzer_beep_duration_description": "0 - без таймаута",
 
                 "Short Press": "Короткое нажатие",
                 "Long Press": "Длинное нажатие",
@@ -1036,7 +1037,13 @@
                 "{{ on_close[0] }} / {{ on_open[0] }}": "{{ on_close[1] }} / {{ on_open[1] | lower }}",
                 {% endfor -%}
                 "Actions For Outputs When The Input Is Closed / Opened": "Действия для выходов при замыкании / размыкании входа",
-                "Actions When Sensor Is Triggered": "Действия при срабатывании датчика"
+                "Actions When Sensor Is Triggered": "Действия при срабатывании датчика",
+
+                "9600 bps": "9600 бит/с",
+                "19200 bps": "19200 бит/с",
+                "38400 bps": "38400 бит/с",
+                "57600 bps": "57600 бит/с",
+                "115200 bps": "115200 бит/с"
             }
         }
     }
