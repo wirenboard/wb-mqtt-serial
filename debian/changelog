@@ -14,6 +14,9 @@ wb-mqtt-serial (2.299.2) stable; urgency=medium
     and MAP12E templates; before, the voltage showed 655.35 V. Since
     firmware 2.16.0 the device sends it when it could not read its settings
     from memory at startup
+  * WB-MAP3H, WB-MAP12H: the "Phase loss detection" parameter (register
+    102, firmware 2.7.0 and later), as in the MAP3E, MAP3ET and MAP12E
+    templates
 
  -- Ilia Skochilov <ilia.skochilov@wirenboard.com>  Thu, 26 Nov 2026 12:47:29 +0300
 
