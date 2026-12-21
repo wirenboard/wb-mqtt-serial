@@ -1,4 +1,4 @@
-wb-mqtt-serial (2.299.2) stable; urgency=medium
+wb-mqtt-serial (2.302.3) stable; urgency=medium
 
   * WB-MAP: the CT turns parameters are limited to 39000
   * WB-MAP3ET: the default CT turns and phase delay are 2000 and 120, as the
@@ -11,7 +11,73 @@ wb-mqtt-serial (2.299.2) stable; urgency=medium
   * WB-MAP3H, WB-MAP12H: the "Phase loss detection" parameter, as in the MAP3E,
   MAP3ET and MAP12E templates
 
- -- Ilia Skochilov <ilia.skochilov@wirenboard.com>  Thu, 26 Nov 2026 12:47:29 +0300
+ -- Ilia Skochilov <ilia.skochilov@wirenboard.com>  Mon, 21 Dec 2026 11:47:29 +0300
+
+wb-mqtt-serial (2.302.2) stable; urgency=medium
+
+  * ONOKOM templates update (external contribution):
+    - add "response_timeout_ms" device parameter (set to 1)
+    - add "external sensor validity period" channel
+    - add "readonly: false" to IDU channels for vrf templates
+    - add default values to group parameters
+
+ -- external contributor: zwg3 <zwg.work.mail@gmail.com>  Wed, 13 Nov 2026 12:20:09 +0300
+
+wb-mqtt-serial (2.302.1) stable; urgency=medium
+
+  * Saifuli MTDX62-MB template: fix texts and units, use the value type
+    with lx units for illuminance
+
+ -- Ilya Tikhonyuk <ilya.tikhonyuk@wirenboard.com>  Mon, 14 Dec 2026 12:26:52 +0300
+
+wb-mqtt-serial (2.302.0) stable; urgency=medium
+
+  * WB-MAO4 fw 2.9 template: add the input mode "PWM Measurement" (boards
+    since v.2.9E) with the duty cycle and frequency channels
+  * WB-MAO4-20mA fw 2.9 template: add the input mode "PWM Measurement" with
+    the duty cycle and frequency channels
+  * New WB-MCM8 fw 1.12 template: the input mode "Counting and PWM
+    measurement" (boards since v.1.1H); the input mode and the channels of
+    an input taken by an encoder are hidden
+
+ -- Maxim Toropov <maxim.toropov@wirenboard.com>  Tue, 08 Dec 2026 10:36:16 +0300
+
+wb-mqtt-serial (2.301.0) stable; urgency=medium
+
+  * WB-MR and WB-MRWM2 templates: add the "Set Separately For Each Output" option of the
+    power-on command and the power-on command of each output with the same
+    options
+  * WB-MR and WB-MRWM2 templates: name the options of the safe mode action of each output
+    like the options of the per-output power-on command
+  * WB-MWAC v.2, WB-MIR, WB-MSW templates: use the same title and description of
+    the safety poll timeout as the other templates
+
+ -- Ilia Skochilov <ilia.skochilov@wirenboard.com>  Fri, 04 Dec 2026 09:07:03 +0300
+
+wb-mqtt-serial (2.300.2) stable; urgency=medium
+
+  * Fix Dooya 82 Voltage switch register address (0x27 -> 0x28)
+
+ -- Alexander Kuznetsov <alexander.kuznetsov@wirenboard.com>  Thu, 03 Dec 2026 12:00:00 +0300
+
+wb-mqtt-serial (2.300.1) stable; urgency=medium
+
+  * Fix device/Load RPC failing on an empty string register value
+
+ -- Ilya Titov <ilya.titov@wirenboard.com>  Wed, 02 Dec 2026 10:15:00 +0300
+
+wb-mqtt-serial (2.300.0) stable; urgency=medium
+
+  * Add Ridan R-KI 230 (fw 1.5-2.2) temperature controller template
+
+ -- Ilya Tikhonyuk <ilya.tikhonyuk@wirenboard.com>  Fri, 27 Nov 2026 12:00:00 +0300
+
+wb-mqtt-serial (2.299.2) stable; urgency=medium
+
+  * Update LICENSE: Wiren Board as the copyright holder,
+    2014 as the first publication year, use restricted to Wiren Board equipment
+
+ -- Ekaterina Volkova <ekaterina.volkova@wirenboard.com>  Thu, 26 Nov 2026 18:14:18 +0300
 
 wb-mqtt-serial (2.299.1) stable; urgency=medium
 

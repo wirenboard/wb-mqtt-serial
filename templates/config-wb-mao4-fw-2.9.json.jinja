@@ -1,6 +1,8 @@
 {# (fw, min, max) of the safety poll timeout: older firmware has an 8-bit register -#}
 {% set SAFETY_TIMER_FW_VARIANTS = [("", 1, 255), ("2.10.2", 1, 65534)] -%}
 {% set LEVEL_ACTION_FW = "2.11.0" -%}
+{# PWM measurement on inputs: firmware 2.12.0, boards since v.2.9E (signature mao4Gesic) -#}
+{% set PWM_INPUT_FW = "2.12.0" -%}
 {% set title_en = title_en | default("WB-MAO4 fw2.9 (4-channel analog output module)") -%}
 {% set title_ru = title_ru | default("WB-MAO4 fw2.9 (4-канальный модуль аналогового вывода)") -%}
 {% set device_type = device_type | default("WB-MAO4-since-fw-2.9") -%}
@@ -323,6 +325,22 @@
                 "condition": "{{encoder_disabled_condition}}"
             },
             {
+                "id": "input_{{ch_number + 1}}_mode",
+                "title": "Input Mode",
+                "address": {{416 + ch_number}},
+                "reg_type": "holding",
+                "fw": "{{ PWM_INPUT_FW }}",
+                "enum": [0, 1, 2],
+                "enum_titles": [
+                    "Button",
+                    "Switch",
+                    "PWM Measurement (since v.2.9E)"
+                ],
+                "default": 0,
+                "group": "input_{{ch_number + 1}}",
+                "condition": "{{encoder_disabled_condition}}"
+            },
+            {
                 "id": "input_{{ch_number + 1}}_hold_time",
                 "title": "Long Press Time (ms)",
                 "address": {{1100 + ch_number}},
@@ -331,7 +349,7 @@
                 "min": 500,
                 "max": 5000,
                 "group": "input_{{ch_number + 1}}_parameters",
-                "condition": "input_{{ch_number + 1}}_mode!=1&&{{encoder_disabled_condition}}",
+                "condition": "input_{{ch_number + 1}}_mode==0&&{{encoder_disabled_condition}}",
                 "order": 1
             },
             {
@@ -344,7 +362,7 @@
                 "min": 0,
                 "max": 2000,
                 "group": "input_{{ch_number + 1}}_parameters",
-                "condition": "input_{{ch_number + 1}}_mode!=1&&{{encoder_disabled_condition}}",
+                "condition": "input_{{ch_number + 1}}_mode==0&&{{encoder_disabled_condition}}",
                 "order": 2
             },
             {
@@ -357,6 +375,7 @@
                 "min": 0,
                 "max": 2000,
                 "group": "input_{{ch_number + 1}}_parameters",
+                "condition": "input_{{ch_number + 1}}_mode!=2",
                 "order": 3
             },
             {% for press_type in PRESS_TYPES -%}
@@ -380,7 +399,7 @@
                 ],
                 "default": 0,
                 "group": "input_{{ch_number + 1}}_{{press_type | replace(' ', '_')}}_press_action",
-                "condition": "input_{{ch_number + 1}}_mode!=1&&{{encoder_disabled_condition}}",
+                "condition": "input_{{ch_number + 1}}_mode==0&&{{encoder_disabled_condition}}",
                 "order": 1
             },
             {% set press_index = loop.index0 -%}
@@ -461,7 +480,7 @@
                 "default": 100,
                 "group": "input_{{ch_number + 1}}_{{press_type | replace(' ', '_')}}_press_action",
                 "order": 3,
-                "condition": "(input_{{ch_number + 1}}_mode!=1)&&((({{action_bind}}_number>=1)&&({{action_bind}}_number<=4)&&({{action_bind}}_action_single==6))||(({{action_bind}}_number==100)&&({{action_bind}}_action_all==6)))&&{{encoder_disabled_condition}}"
+                "condition": "(input_{{ch_number + 1}}_mode==0)&&((({{action_bind}}_number>=1)&&({{action_bind}}_number<=4)&&({{action_bind}}_action_single==6))||(({{action_bind}}_number==100)&&({{action_bind}}_action_all==6)))&&{{encoder_disabled_condition}}"
             },
             {% endfor -%}
             {# Dimming step for short presses -#}
@@ -477,7 +496,7 @@
                 "default": {{SHORT_PRESS_CHANGE_STEP_DEFAULT}},
                 "min": 1,
                 "max": {{SHORT_PRESS_CHANGE_STEP_MAX}},
-                "condition": "(input_{{ch_number+1}}_mode!=1)&&((({{action_bind}}_number>=1)&&({{action_bind}}_number<=4))||({{action_bind}}_number==100))&&((({{action_bind}}_action_single>=3)&&({{action_bind}}_action_single<=4))||(({{action_bind}}_action_all>=3)&&({{action_bind}}_action_all<=4)))&&{{encoder_disabled_condition}}"
+                "condition": "(input_{{ch_number+1}}_mode==0)&&((({{action_bind}}_number>=1)&&({{action_bind}}_number<=4))||({{action_bind}}_number==100))&&((({{action_bind}}_action_single>=3)&&({{action_bind}}_action_single<=4))||(({{action_bind}}_action_all>=3)&&({{action_bind}}_action_all<=4)))&&{{encoder_disabled_condition}}"
             },
             {% endfor -%}
             {% for sw_act in ["off", "on"] -%}
@@ -855,7 +874,7 @@
                 "reg_type": "discrete",
                 "address": {{index}},
                 "type": "switch",
-                "condition": "{{encoder_disabled_condition}}",
+                "condition": "input_{{index + 1}}_mode!=2&&{{encoder_disabled_condition}}",
                 "group": "input_{{index + 1}}_counters"
             },
             {
@@ -865,7 +884,26 @@
                 "type": "value",
                 "sporadic": true,
                 "enabled": true,
-                "condition": "{{encoder_disabled_condition}}",
+                "condition": "input_{{index + 1}}_mode!=2&&{{encoder_disabled_condition}}",
+                "group": "input_{{index + 1}}_counters"
+            },
+            {# the PWM mode sends no input events: the state and the counter are polled, disabled by default -#}
+            {
+                "name": "Input {{index + 1}}",
+                "reg_type": "discrete",
+                "address": {{index}},
+                "type": "switch",
+                "enabled": false,
+                "condition": "input_{{index + 1}}_mode==2&&{{encoder_disabled_condition}}",
+                "group": "input_{{index + 1}}_counters"
+            },
+            {
+                "name": "Input {{index + 1}} Counter",
+                "reg_type": "input",
+                "address": {{32 + index}},
+                "type": "value",
+                "enabled": false,
+                "condition": "input_{{index + 1}}_mode==2&&{{encoder_disabled_condition}}",
                 "group": "input_{{index + 1}}_counters"
             },
             {
@@ -874,7 +912,7 @@
                 "address": {{464 + index}},
                 "type": "value",
                 "sporadic": true,
-                "condition": "input_{{index + 1}}_mode!=1&&{{encoder_disabled_condition}}",
+                "condition": "input_{{index + 1}}_mode==0&&{{encoder_disabled_condition}}",
                 "group": "input_{{index + 1}}_counters"
             },
             {
@@ -883,7 +921,7 @@
                 "address": {{480 + index}},
                 "type": "value",
                 "sporadic": true,
-                "condition": "input_{{index + 1}}_mode!=1&&{{encoder_disabled_condition}}",
+                "condition": "input_{{index + 1}}_mode==0&&{{encoder_disabled_condition}}",
                 "group": "input_{{index + 1}}_counters"
             },
             {
@@ -892,7 +930,7 @@
                 "address": {{496 + index}},
                 "type": "value",
                 "sporadic": true,
-                "condition": "input_{{index + 1}}_mode!=1&&{{encoder_disabled_condition}}",
+                "condition": "input_{{index + 1}}_mode==0&&{{encoder_disabled_condition}}",
                 "group": "input_{{index + 1}}_counters"
             },
             {
@@ -901,7 +939,32 @@
                 "address": {{512 + index}},
                 "type": "value",
                 "sporadic": true,
-                "condition": "input_{{index + 1}}_mode!=1&&{{encoder_disabled_condition}}",
+                "condition": "input_{{index + 1}}_mode==0&&{{encoder_disabled_condition}}",
+                "group": "input_{{index + 1}}_counters"
+            },
+            {
+                "name": "Input {{index + 1}} PWM Duty Cycle",
+                "reg_type": "input",
+                "address": {{160 + index}},
+                "type": "value",
+                "units": "%",
+                "scale": 0.1,
+                "error_value": "0xFFFF",
+                "fw": "{{ PWM_INPUT_FW }}",
+                "condition": "input_{{index + 1}}_mode==2&&{{encoder_disabled_condition}}",
+                "group": "input_{{index + 1}}_counters"
+            },
+            {
+                "name": "Input {{index + 1}} Frequency",
+                "reg_type": "input",
+                "address": {{40 + index * 2}},
+                "type": "value",
+                "units": "Hz",
+                "format": "u32",
+                "scale": 0.0000152587890625,
+                "round_to": 0.001,
+                "fw": "{{ PWM_INPUT_FW }}",
+                "condition": "input_{{index + 1}}_mode==2&&{{encoder_disabled_condition}}",
                 "group": "input_{{index + 1}}_counters"
             },
             {% endfor -%}
@@ -1158,6 +1221,8 @@
                 "Input {{ch_number}} Long Press Counter": "Счетчик длинных нажатий входа {{ch_number}}",
                 "Input {{ch_number}} Double Press Counter": "Счетчик двойных нажатий входа {{ch_number}}",
                 "Input {{ch_number}} Short Long Press Counter": "Счетчик коротких, а затем длинных нажатий входа {{ch_number}}",
+                "Input {{ch_number}} PWM Duty Cycle": "Заполнение ШИМ на входе {{ch_number}}",
+                "Input {{ch_number}} Frequency": "Частота на входе {{ch_number}}",
                 {% endfor -%}
 
                 "Long Press Action": "Действие для длинного нажатия",
@@ -1212,6 +1277,7 @@
                 "Input Mode": "Режим работы входа",
                 "Button": "Кнопка без фиксации",
                 "Switch": "Выключатель с фиксацией",
+                "PWM Measurement (since v.2.9E)": "Измерение ШИМ (с ревизии v.2.9E)",
                 "Action when Switch is On": "Действие в положении \"включено\"",
                 "Action when Switch is Off": "Действие в положении \"выключено\"",
 

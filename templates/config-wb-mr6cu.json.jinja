@@ -1,11 +1,12 @@
 {% set OUTPUTS_NUMBER = 6 -%}
 {% set CURTAINS_NUMBER = OUTPUTS_NUMBER // 2 -%}
-{# "Outputs State After Power On" is hidden when every output is given to an actuator -#}
+{# "Power-On Command" is hidden when every output is given to an actuator -#}
 {% set curtain_free_cond = [] -%}
 {% for curtain_num in range(1, CURTAINS_NUMBER + 1) -%}
     {% set _ = curtain_free_cond.append("isDefined(curtain" ~ curtain_num ~ "_mode)==0||curtain" ~ curtain_num ~ "_mode==0") -%}
 {% endfor -%}
 {% set TIMER_AUTORESET_FW = "1.28.0" -%}
+{% set PER_OUTPUT_POWER_ON_FW = "1.30.0" -%}
 {# (fw, min) of the curtain open and close time: 0 (no timeout) is allowed since 1.24.0 -#}
 {% set CURTAIN_TIME_FW_VARIANTS = [("", 1), ("1.24.0", 0)] -%}
 {
@@ -32,6 +33,16 @@
             {
                 "title": "Outputs",
                 "id": "g_outputs"
+            },
+            {
+                "title": "Power-On Command Of Each Output",
+                "id": "gg_outputs_power_on_state",
+                "group": "g_outputs",
+                "ui_options": {
+                    "wb": {
+                        "disable_title": true
+                    }
+                }
             },
             {
                 "title": "Output Safe State",
@@ -125,19 +136,24 @@
         ],
 
         "parameters": [
+            {% for per_output_fw in ["", PER_OUTPUT_POWER_ON_FW] -%}
             {
                 "id": "outputs_restore_state",
-                "title": "Outputs State After Power On",
+                "title": "Power-On Command",
                 "description": "outputs_state_after_power_on_actuators_description",
                 "address": 6,
                 "reg_type": "holding",
-                "enum": [0, 1],
+                {% if per_output_fw -%}
+                "fw": "{{per_output_fw}}",
+                {% endif -%}
+                "enum": [0, 1{% if per_output_fw %}, 3{% endif %}],
                 "default": 0,
-                "enum_titles": ["Switch Output To Safe State", "Restore Last State"],
+                "enum_titles": ["Switch Outputs To Safe State", "Restore Last State Of Outputs"{% if per_output_fw %}, "Set Separately For Each Output"{% endif %}],
                 "condition": "{{ curtain_free_cond | join('||') }}",
                 "order": 1,
                 "group": "g_outputs"
             },
+            {% endfor -%}
             {
                 "id": "safety_timer_s",
                 "title": "Safety Poll Timeout (s)",
@@ -152,6 +168,22 @@
             },
             {% for out_num in range(1, OUTPUTS_NUMBER + 1) -%}
             {% set curtain_num = (out_num + 1) // 2 -%}
+            {
+                "id": "out{{out_num}}_power_on_state",
+                "title": "Output {{out_num}}",
+                "group": "gg_outputs_power_on_state",
+                "order": {{out_num}},
+                "address": {{980 + out_num - 1}},
+                "reg_type": "holding",
+                "default": 0,
+                "fw": "{{PER_OUTPUT_POWER_ON_FW}}",
+                "enum": [0, 1],
+                "enum_titles": [
+                    "Switch To Safe State",
+                    "Restore Last State"
+                ],
+                "condition": "outputs_restore_state==3&&(isDefined(curtain{{curtain_num}}_mode)==0||curtain{{curtain_num}}_mode==0)"
+            },
             {
                 "id": "out{{out_num}}_safe_state",
                 "title": "Output {{out_num}}",
@@ -178,7 +210,7 @@
                 "enum": [0, 1],
                 "enum_titles": [
                     "No Action",
-                    "Switch Output To Safe State"
+                    "Switch To Safe State"
                 ],
                 "condition": "isDefined(curtain{{curtain_num}}_mode)==0||curtain{{curtain_num}}_mode==0"
             },
@@ -762,13 +794,16 @@
                 "No Action": "Ничего не делать",
                 "Open": "Открыть",
                 "Close": "Закрыть",
-                "Switch Output To Safe State": "Перевести выход в безопасное состояние",
+                "Switch To Safe State": "Перевести в безопасное состояние",
                 "Restore Last State": "Восстановить последнее состояние",
 
                 "Output Safe State": "Безопасное состояние выходов",
                 "Safety Poll Timeout (s)": "Таймаут потери связи (с)",
                 "poll_timeout_description": "Время отсутствия опроса в секундах, после которого будет активирован безопасный режим. Действия в безопасном режиме настраиваются отдельно",
-                "Outputs State After Power On": "Состояние выходов при подаче питания",
+                "Power-On Command": "Команда при подаче питания",
+                "Switch Outputs To Safe State": "Перевести выходы в безопасное состояние",
+                "Restore Last State Of Outputs": "Восстановить последнее состояние выходов",
+                "Set Separately For Each Output": "Задать отдельно для каждого выхода",
 
                 "Curtains Control": "Управление приводом",
                 "Open time (s)": "Время открытия (с)",

@@ -182,6 +182,14 @@ TEST(TDeviceLoadConfigTest, RawValueToJson)
         item.Register->SetValue(ConvertToRawValue(*item.Register->GetConfig(), stringValue));
         ASSERT_EQ(RawValueToJSON(*item.Register->GetConfig(), item.Register->GetValue()).asString(), stringValue);
     }
+
+    // a string register is returned as is: an empty one (all zeros) and one that looks like a number
+    const auto& stringConfig = *registerList.back().Register->GetConfig();
+    for (const auto& value: {"", "4.40.0", "1234"}) {
+        auto json = RawValueToJSON(stringConfig, TRegisterValue(std::string(value)));
+        ASSERT_TRUE(json.isString()) << value;
+        ASSERT_EQ(json.asString(), value);
+    }
 }
 
 /**
