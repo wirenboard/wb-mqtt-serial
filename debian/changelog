@@ -10,11 +10,14 @@ wb-mqtt-serial (2.303.0) stable; urgency=medium
     channels by the DA1..DA3 labels, the HW info channels by the canonical
     names. Only uptime and the hidden bus_N_monitor_sporadic_frame_* and
     bus_N_bulk_send_reply_* channels of the DALI bridge keep their names.
-    The device name is WB-DALI3
+    The device name is WB-DALI3. The single, long, double and shortlong
+    press counters of the inputs and the buttons are disabled by default,
+    as in other WB templates
   * The WB-DALI template is deprecated: devices already configured with it
     keep it and their topics, new devices get wb-dali-tpl1. Switching a
     device to the new template changes all its topics except the ones
-    above: rules, scenarios and dashboards that use them have to be updated
+    above: rules, scenarios and dashboards that use them have to be
+    updated, and the press counters they use have to be enabled
   * Needs wb-mqtt-dali 1.45.0 or newer: an older DALI bridge drops a gateway
     switched to wb-dali-tpl1 from its configuration, together with the
     settings of its buses

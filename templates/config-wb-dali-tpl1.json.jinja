@@ -223,6 +223,7 @@
                 "reg_type": "press_counter",
                 "address": {{528 + loop.index0 * 16 + btn - 1}},
                 "sporadic": true,
+                "enabled": false,
                 "group": "g_button{{btn}}"
             },
             {% endfor -%}
@@ -250,6 +251,7 @@
                 "reg_type": "press_counter",
                 "address": {{464 + loop.index0 * 16 + in_num - 1}},
                 "sporadic": true,
+                "enabled": false,
                 "group": "gg_in{{in_num}}_channels"
             },
             {% endfor -%}
