@@ -864,7 +864,7 @@
                 "Serial": "Serial Number",
                 "FW Version": "Firmware Version",
                 "WB-MWAC_template_title": "WB-MWAC (water leak and meters controller)",
-                "baud_rate_description": "Make sure that communication with device is established before changing this parameter. Select required baud rate, save configuration and then change port baud rate to the same value.",
+                "baud_rate_description": "Make sure that communication with device is established before changing this parameter. Select required baud rate, save configuration and then change port baud rate to the same value",
                 "Uptime": "Uptime",
                 "Input Voltage": "Supply Voltage",
 
@@ -879,8 +879,8 @@
                 "K{{ out_num }}": "Command K{{ out_num }}",
                 {% endfor -%}
 
-                "outputs_description": "Outputs K1/K2 are relays with a changeover contact. Off - C and NC are closed, On - C and NO are closed",
-                "outputs_actuator_description": "Outputs K1/K2 are relays with a changeover contact. Off - C and NC are closed, On - C and NO are closed. If both outputs are taken by one actuator (for the power auto off function), see \"Actuator Power Auto Off\"",
+                "outputs_description": "Outputs K1/K2 are relays with changeover contacts. Off - C and NC are closed, On - C and NO are closed",
+                "outputs_actuator_description": "Outputs K1/K2 are relays with changeover contacts. Off - C and NC are closed, On - C and NO are closed. If both outputs are taken by one actuator (for the power auto off function), see \"Actuator Power Auto Off\"",
                 "g_actuator_power_auto_off": "Actuator Power Auto Off",
                 "g_actuator_power_auto_off_description": "For actuators with two control wires (open and close). The actuator takes both outputs. The control output selects the direction: to close - C and NC are closed, to open - C and NO are closed. The power output closes C and NO for the set time",
                 "actuator1_power_auto_off": "Use Outputs K1 And K2 For Actuator 1",
@@ -890,8 +890,8 @@
                 "actuator1_open_time": "Opening Time (s)",
                 "actuator1_close_time": "Closing Time (s)",
                 "actuator1_deadtime": "Output Switching Pause (ms)",
-                "actuator1_open": "Actuator 1 Open",
-                "actuator1_close": "Actuator 1 Close",
+                "actuator1_open": "Open Actuator 1",
+                "actuator1_close": "Close Actuator 1",
                 "actuator1": "Actuator 1",
                 "actuator_state_closed": "Closed",
                 "actuator_state_open": "Open",
@@ -920,7 +920,7 @@
             "ru": {
                 "WB-MWAC_template_title": "WB-MWAC (модуль контроля протечек и расхода воды )",
                 "Baud Rate": "Скорость обмена",
-                "baud_rate_description": "Перед изменением параметра убедитесь, что связь с устройством установлена. Выберите нужную скорость обмена, сохраните конфигурацию, а затем укажите в настройках порта эту же скорость.",
+                "baud_rate_description": "Перед изменением параметра убедитесь, что связь с устройством установлена. Выберите нужную скорость обмена, сохраните конфигурацию, а затем укажите в настройках порта эту же скорость",
 
                 "Counters": "Счетчики",
 
@@ -969,8 +969,8 @@
                 "Output K{{ out_num }}": "Выход K{{ out_num }}",
                 "Output K{{ out_num }} Actions": "Действия для выхода K{{ out_num }}",
                 {% endfor -%}
-                "outputs_description": "Выход K1/K2 - реле с переключающим контактом. Выключен - замкнуты C и NC, включен - замкнуты C и NO",
-                "outputs_actuator_description": "Выход K1/K2 - реле с переключающим контактом. Выключен - замкнуты C и NC, включен - замкнуты C и NO. Если оба выхода заняты одним приводом (для функции автоотключения), смотрите \"Автоотключение питания привода\"",
+                "outputs_description": "Выходы K1/K2 - реле с переключающими контактами. Выключен - замкнуты C и NC, включен - замкнуты C и NO",
+                "outputs_actuator_description": "Выходы K1/K2 - реле с переключающими контактами. Выключен - замкнуты C и NC, включен - замкнуты C и NO. Если оба выхода заняты одним приводом (для функции автоотключения), смотрите \"Автоотключение питания привода\"",
 
                 "g_actuator_power_auto_off": "Автоотключение питания привода",
                 "g_actuator_power_auto_off_description": "Для приводов с двумя управляющими проводами (открыть и закрыть). Привод занимает оба выхода. Выход управления выбирает направление: закрыть - замкнуты C и NC, открыть - замкнуты C и NO. Выход питания замыкает C и NO на заданное время",

@@ -1245,7 +1245,7 @@
                 "Serial": "Serial Number",
                 "FW Version": "Firmware Version",
                 "WB-MWAC_template_title": "WB-MWAC v.2 (water leak and meters controller)",
-                "baud_rate_description": "Make sure that communication with device is established before changing this parameter. Select required baud rate, save configuration and then change port baud rate to the same value.",
+                "baud_rate_description": "Make sure that communication with device is established before changing this parameter. Select required baud rate, save configuration and then change port baud rate to the same value",
                 "Uptime": "Uptime",
                 "Input Voltage": "Supply Voltage",
 
@@ -1254,12 +1254,12 @@
                 "Input {{ letter }}{{ in_num }} Shortlong Press Counter": "Input {{ letter }}{{ in_num }} Short Then Long Press Counter",
                 {% endfor -%}
 
-                "outputs_description": "Outputs K1/K2 are relays with a changeover contact. Off - C and NC are closed, On - C and NO are closed",
+                "outputs_description": "Outputs K1/K2 are relays with changeover contacts. Off - C and NC are closed, On - C and NO are closed",
                 "Output K1": "Command K1",
                 "Output K2": "Command K2",
                 "output_k1": "Output K1",
                 "output_k2": "Output K2",
-                "outputs_actuator_description": "Outputs K1/K2 are relays with a changeover contact. Off - C and NC are closed, On - C and NO are closed. If both outputs are taken by one actuator (for the power auto off function), see \"Actuator Power Auto Off\"",
+                "outputs_actuator_description": "Outputs K1/K2 are relays with changeover contacts. Off - C and NC are closed, On - C and NO are closed. If both outputs are taken by one actuator (for the power auto off function), see \"Actuator Power Auto Off\"",
                 "g_actuator_power_auto_off": "Actuator Power Auto Off",
                 "g_actuator_power_auto_off_description": "For actuators with two control wires (open and close). The actuator takes both outputs. The control output selects the direction: to close - C and NC are closed, to open - C and NO are closed. The power output closes C and NO for the set time",
                 "actuator1_power_auto_off": "Use Outputs K1 And K2 For Actuator 1",
@@ -1269,8 +1269,8 @@
                 "actuator1_open_time": "Opening Time (s)",
                 "actuator1_close_time": "Closing Time (s)",
                 "actuator1_deadtime": "Output Switching Pause (ms)",
-                "actuator1_open": "Actuator 1 Open",
-                "actuator1_close": "Actuator 1 Close",
+                "actuator1_open": "Open Actuator 1",
+                "actuator1_close": "Close Actuator 1",
                 "actuator1": "Actuator 1",
                 "actuator_state_closed": "Closed",
                 "actuator_state_open": "Open",
@@ -1294,7 +1294,7 @@
                 "counter_offset_description": "Added to the volume counter to match the readings",
                 "counter_pulse_weight_description": "Number of liters per pulse from the meter. Indicated on the meter and/or its documentation",
 
-                "antiseize_protection_description": "Antiseize protection periodically cycles the actuators if they have remained open for a long period.",
+                "antiseize_protection_description": "Antiseize protection periodically cycles the actuators if they have remained open for a long period",
                 "antiseize_duration_description": "Opening time + closing time of the actuator",
                 {% for out_num in [OUT_NUM_K1, OUT_NUM_K2] -%}
                 "out{{ out_num }}_antiseize_counters_behaviour_description": "The P{{ out_num }} counter is taken into account",
@@ -1305,7 +1305,7 @@
             "ru": {
                 "WB-MWAC_template_title": "WB-MWAC v.2 (модуль контроля протечек и расхода воды)",
                 "Baud Rate": "Скорость обмена",
-                "baud_rate_description": "Перед изменением параметра убедитесь, что связь с устройством установлена. Выберите нужную скорость обмена, сохраните конфигурацию, а затем укажите в настройках порта эту же скорость.",
+                "baud_rate_description": "Перед изменением параметра убедитесь, что связь с устройством установлена. Выберите нужную скорость обмена, сохраните конфигурацию, а затем укажите в настройках порта эту же скорость",
 
                 {% for lp_in_num in range(1, LP_INPUTS_NUMBER + 1) -%}
                 "Counter {{ lp_in_num }}": "Счетчик {{ lp_in_num }}",
@@ -1378,8 +1378,8 @@
                 "{{ action[0] }}": "{{ action[1] }}",
                 {% endfor -%}
 
-                "outputs_description": "Выход K1/K2 - реле с переключающим контактом. Выключен - замкнуты C и NC, включен - замкнуты C и NO",
-                "outputs_actuator_description": "Выход K1/K2 - реле с переключающим контактом. Выключен - замкнуты C и NC, включен - замкнуты C и NO. Если оба выхода заняты одним приводом (для функции автоотключения), смотрите \"Автоотключение питания привода\"",
+                "outputs_description": "Выходы K1/K2 - реле с переключающими контактами. Выключен - замкнуты C и NC, включен - замкнуты C и NO",
+                "outputs_actuator_description": "Выходы K1/K2 - реле с переключающими контактами. Выключен - замкнуты C и NC, включен - замкнуты C и NO. Если оба выхода заняты одним приводом (для функции автоотключения), смотрите \"Автоотключение питания привода\"",
 
                 "g_actuator_power_auto_off": "Автоотключение питания привода",
                 "g_actuator_power_auto_off_description": "Для приводов с двумя управляющими проводами (открыть и закрыть). Привод занимает оба выхода. Выход управления выбирает направление: закрыть - замкнуты C и NC, открыть - замкнуты C и NO. Выход питания замыкает C и NO на заданное время",
@@ -1451,7 +1451,7 @@
                 "Buzzer Actions": "Действия для зуммера",
 
                 "Antiseize Protection": "Защита от закисания",
-                "antiseize_protection_description": "Защита от закисания периодически проворачивает приводы кранов, если они долго находились в открытом состоянии. ",
+                "antiseize_protection_description": "Защита от закисания периодически проворачивает приводы кранов, если они долго находились в открытом состоянии",
                 "Start Interval (days)": "Периодичность запуска (дней)",
                 "Start Hour": "Час суток для запуска",
                 "Cycle Duration (s)": "Длительность цикла (с)",
