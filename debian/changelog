@@ -5,7 +5,22 @@ wb-mqtt-serial (2.303.0) stable; urgency=medium
     "Command K1" and "Command K2", as in the WB-MR templates: they show the
     command of the output, not the relay state
 
- -- Ilia Skochilov <ilia.skochilov@wirenboard.com>  Mon, 21 Dec 2026 09:59:55 +0300
+ -- Ilia Skochilov <ilia.skochilov@wirenboard.com>  Mon, 21 Dec 2026 14:36:04 +0300
+
+wb-mqtt-serial (2.302.3) stable; urgency=medium
+
+  * WB-MAP: the CT turns parameters are limited to 39000
+  * WB-MAP3ET: the default CT turns and phase delay are 2000 and 120, as the
+    device has them from the factory
+  * WB-MAP: the same Russian names for the peak and three-phase total
+    channels in the MAP3E, MAP3ET, MAP3EV, MAP6S and MAP12E templates
+  * WB-MAP: the voltage channels of the MAP3EV, MAP3H, MAP6S and MAP12H
+    templates and the voltage peak channels of the MAP3EV template show an
+    error when the device sends the error value
+  * WB-MAP3H, WB-MAP12H: the "Phase loss detection" parameter, as in the MAP3E,
+  MAP3ET and MAP12E templates
+
+ -- Ilia Skochilov <ilia.skochilov@wirenboard.com>  Mon, 21 Dec 2026 11:47:29 +0300
 
 wb-mqtt-serial (2.302.2) stable; urgency=medium
 

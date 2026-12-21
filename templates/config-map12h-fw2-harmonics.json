@@ -92,6 +92,7 @@
                 "reg_type": "holding",
                 "format": "u16",
                 "min": 0,
+                "max": 39000,
                 "default": 0,
                 "group": "channel1_l1",
                 "order": 1
@@ -125,6 +126,7 @@
                 "reg_type": "holding",
                 "format": "u16",
                 "min": 0,
+                "max": 39000,
                 "default": 0,
                 "group": "channel1_l2",
                 "order": 1
@@ -158,6 +160,7 @@
                 "reg_type": "holding",
                 "format": "u16",
                 "min": 0,
+                "max": 39000,
                 "default": 0,
                 "group": "channel1_l3",
                 "order": 1
@@ -191,6 +194,7 @@
                 "reg_type": "holding",
                 "format": "u16",
                 "min": 0,
+                "max": 39000,
                 "default": 0,
                 "group": "channel2_l1",
                 "order": 1
@@ -224,6 +228,7 @@
                 "reg_type": "holding",
                 "format": "u16",
                 "min": 0,
+                "max": 39000,
                 "default": 0,
                 "group": "channel2_l2",
                 "order": 1
@@ -257,6 +262,7 @@
                 "reg_type": "holding",
                 "format": "u16",
                 "min": 0,
+                "max": 39000,
                 "default": 0,
                 "group": "channel2_l3",
                 "order": 1
@@ -290,6 +296,7 @@
                 "reg_type": "holding",
                 "format": "u16",
                 "min": 0,
+                "max": 39000,
                 "default": 0,
                 "group": "channel3_l1",
                 "order": 1
@@ -323,6 +330,7 @@
                 "reg_type": "holding",
                 "format": "u16",
                 "min": 0,
+                "max": 39000,
                 "default": 0,
                 "group": "channel3_l2",
                 "order": 1
@@ -356,6 +364,7 @@
                 "reg_type": "holding",
                 "format": "u16",
                 "min": 0,
+                "max": 39000,
                 "default": 0,
                 "group": "channel3_l3",
                 "order": 1
@@ -389,6 +398,7 @@
                 "reg_type": "holding",
                 "format": "u16",
                 "min": 0,
+                "max": 39000,
                 "default": 0,
                 "group": "channel4_l1",
                 "order": 1
@@ -422,6 +432,7 @@
                 "reg_type": "holding",
                 "format": "u16",
                 "min": 0,
+                "max": 39000,
                 "default": 0,
                 "group": "channel4_l2",
                 "order": 1
@@ -455,6 +466,7 @@
                 "reg_type": "holding",
                 "format": "u16",
                 "min": 0,
+                "max": 39000,
                 "default": 0,
                 "group": "channel4_l3",
                 "order": 1
@@ -481,6 +493,21 @@
                 "fw": "2.10.0",
                 "group": "channel4_l3",
                 "order": 3
+            },
+            "phase_loss_detection": {
+                "title": "Phase loss detection",
+                "description": "phase_loss_detection_description",
+                "address": 102,
+                "reg_type": "holding",
+                "fw": "2.7.0",
+                "enum": [0, 1],
+                "default": 1,
+                "enum_titles": [
+                    "Disabled",
+                    "Enabled"
+                ],
+                "group": "general",
+                "order": 1
             }
         },
 
@@ -494,6 +521,7 @@
                 "format": "u32",
                 "scale": 1.52588e-7,
                 "round_to": 0.001,
+                "error_value": "0xFFFFFFFF",
                 "group": "general"
             },
             {
@@ -546,6 +574,7 @@
                 "format": "u32",
                 "scale": 1.52588e-7,
                 "round_to": 0.001,
+                "error_value": "0xFFFFFFFF",
                 "group": "general"
             },
             {
@@ -598,6 +627,7 @@
                 "format": "u32",
                 "scale": 1.52588e-7,
                 "round_to": 0.001,
+                "error_value": "0xFFFFFFFF",
                 "group": "general"
             },
            {
@@ -5224,28 +5254,33 @@
         ],
         "translations": {
             "en": {
+                "phase_loss_detection_description": "Resets voltage and power values if voltage on phase is less than 30% of maximum voltage among all phases",
                 "_WB-MAP12H-fw2-harmonics-template-title": "WB-MAP12H fw2 (+ harmonics) - until 2021",
                 "Supply voltage": "5V Supply",
                 "Uptime": "Uptime (s)"
             },
             "ru": {
+                "Phase loss detection": "Обнаруживать отключения фаз",
+                "Enabled": "Включено",
+                "Disabled": "Выключено",
+                "phase_loss_detection_description": "Обнуляет показатели напряжения и связанных с ними мощностей, если напряжение на фазе будет менее 30% от наибольшего из трех фаз",
                 "_WB-MAP12H-fw2-harmonics-template-title": "WB-MAP12H fw2 (+ harmonics) - до 2021 г.",
                 "Channel 1 L1": "Канал 1 L1",
                 "Channel 1 L2": "Канал 1 L2",
                 "Channel 1 L3": "Канал 1 L3",
-                "Channel 1 Total": "Канал 1 Показатели по трем фазам",
+                "Channel 1 Total": "Канал 1 Сумма",
                 "Channel 2 L1": "Канал 2 L1",
                 "Channel 2 L2": "Канал 2 L2",
                 "Channel 2 L3": "Канал 2 L3",
-                "Channel 2 Total": "Канал 2 Показатели по трем фазам",
+                "Channel 2 Total": "Канал 2 Сумма",
                 "Channel 3 L1": "Канал 3 L1",
                 "Channel 3 L2": "Канал 3 L2",
                 "Channel 3 L3": "Канал 3 L3",
-                "Channel 3 Total": "Канал 3 Показатели по трем фазам",
+                "Channel 3 Total": "Канал 3 Сумма",
                 "Channel 4 L1": "Канал 4 L1",
                 "Channel 4 L2": "Канал 4 L2",
                 "Channel 4 L3": "Канал 4 L3",
-                "Channel 4 Total": "Канал 4 Показатели по трем фазам",
+                "Channel 4 Total": "Канал 4 Сумма",
                 "General": "Общее",
                 "HW Info": "Данные модуля",
                 "Channel 1 Turns L1": "Коэффициент трансформации L1",
