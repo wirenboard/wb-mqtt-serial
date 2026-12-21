@@ -51,6 +51,7 @@
                 "default": 0,
                 "format": "u16",
                 "min": 0,
+                "max": 39000,
                 "group": "l1",
                 "order": 1
             },
@@ -84,6 +85,7 @@
                 "default": 0,
                 "format": "u16",
                 "min": 0,
+                "max": 39000,
                 "group": "l2",
                 "order": 1
             },
@@ -117,6 +119,7 @@
                 "default": 0,
                 "format": "u16",
                 "min": 0,
+                "max": 39000,
                 "group": "l3",
                 "order": 1
             },
@@ -142,6 +145,21 @@
                 "fw": "2.10.0",
                 "group": "l3",
                 "order": 3
+            },
+            "phase_loss_detection": {
+                "title": "Phase loss detection",
+                "description": "phase_loss_detection_description",
+                "address": 102,
+                "reg_type": "holding",
+                "fw": "2.7.0",
+                "enum": [0, 1],
+                "default": 1,
+                "enum_titles": [
+                    "Disabled",
+                    "Enabled"
+                ],
+                "group": "general",
+                "order": 1
             }
         },
 
@@ -155,6 +173,7 @@
                 "format": "u32",
                 "scale": 1.52588e-7,
                 "round_to": 0.001,
+                "error_value": "0xFFFFFFFF",
                 "group": "l1"
             },
             {
@@ -207,6 +226,7 @@
                 "format": "u32",
                 "scale": 1.52588e-7,
                 "round_to": 0.001,
+                "error_value": "0xFFFFFFFF",
                 "group": "l2"
             },
             {
@@ -259,6 +279,7 @@
                 "format": "u32",
                 "scale": 1.52588e-7,
                 "round_to": 0.001,
+                "error_value": "0xFFFFFFFF",
                 "group": "l2"
             },
             {
@@ -1123,13 +1144,18 @@
         ],
         "translations": {
             "en": {
+                "phase_loss_detection_description": "Resets voltage and power values if voltage on phase is less than 30% of maximum voltage among all phases",
                 "_WB-MAP3H-fw2-template-title": "WB-MAP3H fw2 - until 2021",
                 "Supply Voltage": "5V Supply",
                 "Uptime": "Uptime (s)"
             },
             "ru": {
+                "Phase loss detection": "Обнаруживать отключения фаз",
+                "Enabled": "Включено",
+                "Disabled": "Выключено",
+                "phase_loss_detection_description": "Обнуляет показатели напряжения и связанных с ними мощностей, если напряжение на фазе будет менее 30% от наибольшего из трех фаз",
                 "_WB-MAP3H-fw2-template-title": "WB-MAP3H fw2 - до 2021 г.",
-                "Total": "Показатели по трем фазам",
+                "Total": "Сумма",
                 "General": "Общее",
                 "HW Info": "Данные модуля",
                 "Turns L1": "Коэффициент трансформации L1",

@@ -89,6 +89,7 @@
                 "format": "u32",
                 "scale": 1.52588e-7,
                 "round_to": 0.001,
+                "error_value": "0xFFFFFFFF",
                 "group": "measured_values"
             },
             {
@@ -113,6 +114,7 @@
                 "scale": 0.01,
                 "round_to": 0.01,
                 "word_order": "little_endian",
+                "error_value": "0x7FFFFFFF",
                 "group": "measured_values"
             },
             {
@@ -125,6 +127,7 @@
                 "scale": 0.01,
                 "round_to": 0.01,
                 "word_order": "little_endian",
+                "error_value": "0x7FFFFFFF",
                 "group": "measured_values",
                 "enabled": false
             },
@@ -138,6 +141,7 @@
                 "format": "u32",
                 "scale": 1.52588e-7,
                 "round_to": 0.001,
+                "error_value": "0xFFFFFFFF",
                 "group": "measured_values"
             },
             {
@@ -162,6 +166,7 @@
                 "scale": 0.01,
                 "round_to": 0.01,
                 "word_order": "little_endian",
+                "error_value": "0x7FFFFFFF",
                 "group": "measured_values"
             },
             {
@@ -174,6 +179,7 @@
                 "scale": 0.01,
                 "round_to": 0.01,
                 "word_order": "little_endian",
+                "error_value": "0x7FFFFFFF",
                 "group": "measured_values",
                 "enabled": false
             },
@@ -187,6 +193,7 @@
                 "format": "u32",
                 "scale": 1.52588e-7,
                 "round_to": 0.001,
+                "error_value": "0xFFFFFFFF",
                 "group": "measured_values"
             },
             {
@@ -211,6 +218,7 @@
                 "scale": 0.01,
                 "round_to": 0.01,
                 "word_order": "little_endian",
+                "error_value": "0x7FFFFFFF",
                 "group": "measured_values"
             },
             {
@@ -223,6 +231,7 @@
                 "scale": 0.01,
                 "round_to": 0.01,
                 "word_order": "little_endian",
+                "error_value": "0x7FFFFFFF",
                 "group": "measured_values",
                 "enabled": false
             },
@@ -363,7 +372,7 @@
                 "HW Batch Number": "Номер партии",
                 "Peak Detection Period (ms)": "Период детектирования текущих пиковых значений (мс)",
                 "Peaks Measurement Period (s)": "Период агрегирования пиковых значений (с)",
-                "peak_detection_period_ms_description": "Аппаратное окно, в течение которого счётчик фиксирует пиковые (максимальные) мгновенные значения напряжения и тока по каждому каналу; пики напряжения и тока детектируются независимо.",
+                "peak_detection_period_ms_description": "Аппаратное окно, в течение которого счетчик фиксирует пиковые (максимальные) мгновенные значения напряжения и тока по каждому каналу; пики напряжения и тока детектируются независимо.",
                 "peaks_measurement_period_s_description": "Интервал, с которым обновляются накопленные пиковые (максимальные) значения напряжения и тока, после чего текущие максимумы сбрасываются.",
                 "Baud rate": "Скорость обмена",
                 "baud_rate_description": "Перед изменением параметра убедитесь, что связь с устройством установлена. Выберите нужную скорость обмена, сохраните конфигурацию, а затем укажите в настройках порта эту же скорость.",
