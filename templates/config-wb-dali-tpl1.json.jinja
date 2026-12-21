@@ -1,0 +1,465 @@
+{% set BUSES_NUMBER = 3 -%}
+{% set BULK_BUFFER_LEN = 16 -%}
+{% set RX_SPORADIC_BUFFER_LEN = 4 -%}
+{% set BUTTONS_NUMBER = 3 -%}
+{% set INPUTS_NUMBER = 7 -%}
+{% set PRESS_COUNTERS = [["single", "Single", "одиночных"], ["long", "Long", "длинных"], ["double", "Double", "двойных"], ["shortlong", "Shortlong", "коротких, а затем длинных"]] -%}
+{% set BAUD_RATES = [96, 192, 384, 576, 1152] -%}
+{
+    "device_type": "wb-dali-tpl1",
+    "group": "g-wb",
+    "hw": [
+        {
+            "signature": "WB-DALI"
+        },
+        {
+            "signature": "WB-MDALI"
+        }
+    ],
+    "device": {
+        "name": "WB-DALI3",
+        "id": "wb-dali",
+        "max_read_registers": 0,
+        "response_timeout_ms": 1,
+        "enable_wb_continuous_read": true,
+
+        "groups": [
+            {% for bus in range(1, BUSES_NUMBER + 1) -%}
+            {
+                "id": "g_da{{bus}}"
+            },
+            {% endfor -%}
+            {% for btn in range(1, BUTTONS_NUMBER + 1) -%}
+            {
+                "id": "g_button{{btn}}"
+            },
+            {% endfor -%}
+            {% for in_num in range(1, INPUTS_NUMBER + 1) -%}
+            {
+                "id": "g_in{{in_num}}"
+            },
+            {
+                "id": "gg_in{{in_num}}_channels",
+                "group": "g_in{{in_num}}",
+                "ui_options": {
+                    "wb": {
+                        "disable_title": true
+                    }
+                }
+            },
+            {
+                "id": "gg_in{{in_num}}_press_params",
+                "group": "g_in{{in_num}}"
+            },
+            {% endfor -%}
+            {
+                "id": "g_general"
+            },
+            {
+                "id": "g_hw_info"
+            }
+        ],
+
+        "parameters": [
+            {% for bus in range(1, BUSES_NUMBER + 1) -%}
+            {
+                "id": "da{{bus}}_power_supply",
+                "reg_type": "coil",
+                "address": {{1030 + bus - 1}},
+                "enum": [0, 1],
+                "enum_titles": [
+                    "da{{bus}}_power_supply_enum_0",
+                    "da{{bus}}_power_supply_enum_1"
+                ],
+                "default": 0,
+                "group": "g_da{{bus}}"
+            },
+            {% endfor -%}
+            {% for in_num in range(1, INPUTS_NUMBER + 1) -%}
+            {
+                "id": "in{{in_num}}_debounce_time",
+                "description": "in{{in_num}}_debounce_time_description",
+                "address": {{384 + in_num - 1}},
+                "reg_type": "holding",
+                "min": 0,
+                "max": 2000,
+                "default": 50,
+                "group": "g_in{{in_num}}"
+            },
+            {
+                "id": "in{{in_num}}_long_press_time",
+                "description": "in{{in_num}}_long_press_time_description",
+                "address": {{416 + in_num - 1}},
+                "reg_type": "holding",
+                "min": 500,
+                "max": 5000,
+                "default": 1000,
+                "group": "gg_in{{in_num}}_press_params"
+            },
+            {
+                "id": "in{{in_num}}_second_press_wait",
+                "description": "in{{in_num}}_second_press_wait_description",
+                "address": {{432 + in_num - 1}},
+                "reg_type": "holding",
+                "min": 0,
+                "max": 2000,
+                "default": 300,
+                "group": "gg_in{{in_num}}_press_params"
+            },
+            {% endfor -%}
+            {
+                "id": "baud_rate",
+                "description": "baud_rate_description",
+                "address": 110,
+                "reg_type": "holding",
+                "enum": {{BAUD_RATES}},
+                "enum_titles": [
+                    {% for rate in BAUD_RATES -%}
+                    "baud_rate_enum_{{loop.index0}}"{{ "," if not loop.last }}
+                    {% endfor -%}
+                ],
+                "default": 96,
+                "group": "g_general"
+            }
+        ],
+
+        "channels": [
+            {% for bus in range(1, BUSES_NUMBER + 1) -%}
+            {
+                "name": "powered_da{{bus}}",
+                "reg_type": "discrete",
+                "address": {{1020 + bus - 1}},
+                "type": "switch",
+                "group": "g_da{{bus}}"
+            },
+            {
+                "name": "power_supply_da{{bus}}",
+                "reg_type": "discrete",
+                "address": {{1030 + bus - 1}},
+                "type": "switch",
+                "group": "g_da{{bus}}"
+            },
+            {
+                "name": "state_da{{bus}}",
+                "reg_type": "discrete",
+                "address": {{1000 + bus - 1}},
+                "type": "switch",
+                "group": "g_da{{bus}}"
+            },
+            {
+                "name": "alarm_overheating_da{{bus}}",
+                "reg_type": "discrete",
+                "address": {{1010 + bus - 1}},
+                "type": "alarm",
+                "group": "g_da{{bus}}"
+            },
+            {
+                "name": "t_da{{bus}}",
+                "reg_type": "input",
+                "address": {{4020 + bus - 1}},
+                "format": "s16",
+                "scale": 0.1,
+                "units": "deg C",
+                "enabled": false,
+                "group": "g_da{{bus}}"
+            },
+            {#- The DALI bridge (wb-mqtt-dali) subscribes to the bus_N_* topics below by name:
+                they are its protocol with the gateway, not user channels, and keep the names of the
+                WB-DALI template -#}
+            {
+                "name": "bus_{{bus}}_bulk_send_pointer",
+                "reg_type": "holding",
+                "address": {{1432 + (bus - 1) * 1000}},
+                "format": "u16",
+                "sporadic": true,
+                "hidden": true,
+                "group": "g_da{{bus}}"
+            },
+            {% for r in range(1, RX_SPORADIC_BUFFER_LEN + 1) -%}
+            {
+                "name": "bus_{{bus}}_monitor_sporadic_frame_{{r}}",
+                "reg_type": "input",
+                "address": {{1900 + (bus - 1) * 1000 + 4 * (r - 1)}},
+                "format": "u64",
+                "word_order": "little_endian",
+                "sporadic": true,
+                "hidden": true,
+                "group": "g_da{{bus}}"
+            },
+            {% endfor -%}
+            {% for ptr in range(BULK_BUFFER_LEN) -%}
+            {
+                "name": "bus_{{bus}}_bulk_send_reply_{{ptr}}",
+                "reg_type": "input",
+                "address": {{1500 + (bus - 1) * 1000 + ptr}},
+                "format": "u16",
+                "sporadic": true,
+                "hidden": true,
+                "group": "g_da{{bus}}"
+            },
+            {% endfor -%}
+            {% endfor -%}
+
+            {% for btn in range(1, BUTTONS_NUMBER + 1) -%}
+            {
+                "name": "di_button{{btn}}",
+                "reg_type": "discrete",
+                "address": {{16 + btn - 1}},
+                "type": "switch",
+                "sporadic": true,
+                "group": "g_button{{btn}}"
+            },
+            {
+                "name": "count_button{{btn}}",
+                "reg_type": "input",
+                "address": {{48 + btn - 1}},
+                "sporadic": true,
+                "group": "g_button{{btn}}"
+            },
+            {% for press in PRESS_COUNTERS -%}
+            {
+                "name": "count_{{press[0]}}_button{{btn}}",
+                "reg_type": "press_counter",
+                "address": {{528 + loop.index0 * 16 + btn - 1}},
+                "sporadic": true,
+                "group": "g_button{{btn}}"
+            },
+            {% endfor -%}
+            {% endfor -%}
+
+            {% for in_num in range(1, INPUTS_NUMBER + 1) -%}
+            {
+                "name": "di_{{in_num}}",
+                "reg_type": "discrete",
+                "address": {{in_num - 1}},
+                "type": "switch",
+                "sporadic": true,
+                "group": "gg_in{{in_num}}_channels"
+            },
+            {
+                "name": "count_{{in_num}}",
+                "reg_type": "input",
+                "address": {{32 + in_num - 1}},
+                "sporadic": true,
+                "group": "gg_in{{in_num}}_channels"
+            },
+            {% for press in PRESS_COUNTERS -%}
+            {
+                "name": "count_{{press[0]}}_{{in_num}}",
+                "reg_type": "press_counter",
+                "address": {{464 + loop.index0 * 16 + in_num - 1}},
+                "sporadic": true,
+                "group": "gg_in{{in_num}}_channels"
+            },
+            {% endfor -%}
+            {% endfor -%}
+
+            {
+                "name": "sn",
+                "reg_type": "input",
+                "address": 270,
+                "type": "text",
+                "format": "u32",
+                "group": "g_hw_info"
+            },
+            {
+                "name": "fw",
+                "reg_type": "input",
+                "address": 250,
+                "type": "text",
+                "format": "string",
+                "string_data_size": 16,
+                "enabled": false,
+                "group": "g_hw_info"
+            },
+            {
+                "name": "v_vin",
+                "reg_type": "input",
+                "address": 121,
+                "scale": 0.001,
+                "units": "V",
+                "enabled": false,
+                "group": "g_hw_info"
+            },
+            {
+                "name": "uptime",
+                "reg_type": "input",
+                "address": 104,
+                "format": "u32",
+                "units": "s",
+                "enabled": false,
+                "group": "g_hw_info"
+            },
+            {
+                "name": "v_min_vin",
+                "reg_type": "input",
+                "address": 122,
+                "scale": 0.001,
+                "units": "V",
+                "enabled": false,
+                "group": "g_hw_info"
+            },
+            {
+                "name": "t_mcu",
+                "reg_type": "input",
+                "address": 124,
+                "format": "s16",
+                "scale": 0.1,
+                "units": "deg C",
+                "enabled": false,
+                "group": "g_hw_info"
+            },
+            {
+                "name": "v_mcu",
+                "reg_type": "input",
+                "address": 123,
+                "scale": 0.001,
+                "units": "V",
+                "enabled": false,
+                "group": "g_hw_info"
+            },
+            {
+                "name": "v_min_mcu",
+                "reg_type": "input",
+                "address": 119,
+                "scale": 0.001,
+                "units": "V",
+                "enabled": false,
+                "group": "g_hw_info"
+            }
+        ],
+
+        "translations": {
+            "en": {
+                "wb-dali-tpl1": "WB-DALI3 (3-channel Modbus-DALI gateway)",
+
+                {% for bus in range(1, BUSES_NUMBER + 1) -%}
+                "g_da{{bus}}": "Bus DA{{bus}}",
+                "da{{bus}}_power_supply": "Internal Bus Power Supply",
+                "da{{bus}}_power_supply_enum_0": "Off",
+                "da{{bus}}_power_supply_enum_1": "On",
+                "powered_da{{bus}}": "Bus DA{{bus}} Powered",
+                "power_supply_da{{bus}}": "Bus DA{{bus}} Internal Power Supply",
+                "state_da{{bus}}": "Bus DA{{bus}} State",
+                "alarm_overheating_da{{bus}}": "Bus DA{{bus}} Overheating",
+                "t_da{{bus}}": "Bus DA{{bus}} Temperature",
+                "bus_{{bus}}_bulk_send_pointer": "Bus DA{{bus}} Bulk Send Pointer",
+                {% for r in range(1, RX_SPORADIC_BUFFER_LEN + 1) -%}
+                "bus_{{bus}}_monitor_sporadic_frame_{{r}}": "Bus DA{{bus}} Monitor Frame {{r}}",
+                {% endfor -%}
+                {% for ptr in range(BULK_BUFFER_LEN) -%}
+                "bus_{{bus}}_bulk_send_reply_{{ptr}}": "Bus DA{{bus}} Bulk Send Reply {{ptr}}",
+                {% endfor -%}
+                {% endfor -%}
+
+                {% for btn in range(1, BUTTONS_NUMBER + 1) -%}
+                "g_button{{btn}}": "Front Panel Button {{btn}}",
+                "di_button{{btn}}": "Button {{btn}}",
+                "count_button{{btn}}": "Button {{btn}} Counter",
+                {% for press in PRESS_COUNTERS -%}
+                "count_{{press[0]}}_button{{btn}}": "Button {{btn}} {{press[1]}} Press Counter",
+                {% endfor -%}
+                {% endfor -%}
+
+                {% for in_num in range(1, INPUTS_NUMBER + 1) -%}
+                "g_in{{in_num}}": "Input {{in_num}}",
+                "gg_in{{in_num}}_channels": "Channels",
+                "gg_in{{in_num}}_press_params": "Press Parameters",
+                "in{{in_num}}_debounce_time": "Debounce Time (ms)",
+                "in{{in_num}}_debounce_time_description": "For press detection must be 5-10 times less than the second press waiting time. Delays the response to presses",
+                "in{{in_num}}_long_press_time": "Long Press Time (ms)",
+                "in{{in_num}}_long_press_time_description": "A press longer than this time is long",
+                "in{{in_num}}_second_press_wait": "Second Press Waiting Time (ms)",
+                "in{{in_num}}_second_press_wait_description": "If there is no second press within this time, the press is single. 0 disables all presses except single and long. Delays the response to a single press",
+                "di_{{in_num}}": "Input {{in_num}}",
+                "count_{{in_num}}": "Input {{in_num}} Counter",
+                {% for press in PRESS_COUNTERS -%}
+                "count_{{press[0]}}_{{in_num}}": "Input {{in_num}} {{press[1]}} Press Counter",
+                {% endfor -%}
+                {% endfor -%}
+
+                "g_general": "General",
+                "baud_rate": "Baud Rate",
+                "baud_rate_description": "Make sure that communication with the device is established before changing this parameter. Select the required baud rate, save the configuration and then change the port baud rate to the same value",
+                {% for rate in BAUD_RATES -%}
+                "baud_rate_enum_{{loop.index0}}": "{{rate * 100}}",
+                {% endfor -%}
+
+                "g_hw_info": "HW Info",
+                "sn": "Serial Number",
+                "fw": "Firmware Version",
+                "v_vin": "Supply Voltage",
+                "uptime": "Uptime",
+                "v_min_vin": "Min Supply Voltage Since Startup",
+                "t_mcu": "MCU Temperature",
+                "v_mcu": "MCU Voltage",
+                "v_min_mcu": "Min MCU Voltage Since Startup"
+            },
+            "ru": {
+                "wb-dali-tpl1": "WB-DALI3 (3-канальный шлюз Modbus-DALI)",
+
+                {% for bus in range(1, BUSES_NUMBER + 1) -%}
+                "g_da{{bus}}": "Шина DA{{bus}}",
+                "da{{bus}}_power_supply": "Внутренний источник питания шины",
+                "da{{bus}}_power_supply_enum_0": "Выключен",
+                "da{{bus}}_power_supply_enum_1": "Включен",
+                "powered_da{{bus}}": "Наличие питания шины DA{{bus}}",
+                "power_supply_da{{bus}}": "Внутренний источник питания шины DA{{bus}}",
+                "state_da{{bus}}": "Состояние шины DA{{bus}}",
+                "alarm_overheating_da{{bus}}": "Перегрев шины DA{{bus}}",
+                "t_da{{bus}}": "Температура шины DA{{bus}}",
+                "bus_{{bus}}_bulk_send_pointer": "Шина DA{{bus}}: указатель пакетной отправки",
+                {% for r in range(1, RX_SPORADIC_BUFFER_LEN + 1) -%}
+                "bus_{{bus}}_monitor_sporadic_frame_{{r}}": "Шина DA{{bus}}: кадр монитора {{r}}",
+                {% endfor -%}
+                {% for ptr in range(BULK_BUFFER_LEN) -%}
+                "bus_{{bus}}_bulk_send_reply_{{ptr}}": "Шина DA{{bus}}: ответ пакетной отправки {{ptr}}",
+                {% endfor -%}
+                {% endfor -%}
+
+                {% for btn in range(1, BUTTONS_NUMBER + 1) -%}
+                "g_button{{btn}}": "Кнопка {{btn}} на передней панели",
+                "di_button{{btn}}": "Кнопка {{btn}}",
+                "count_button{{btn}}": "Кнопка {{btn}}: счетчик нажатий",
+                {% for press in PRESS_COUNTERS -%}
+                "count_{{press[0]}}_button{{btn}}": "Кнопка {{btn}}: счетчик {{press[2]}} нажатий",
+                {% endfor -%}
+                {% endfor -%}
+
+                {% for in_num in range(1, INPUTS_NUMBER + 1) -%}
+                "g_in{{in_num}}": "Вход {{in_num}}",
+                "gg_in{{in_num}}_channels": "Каналы",
+                "gg_in{{in_num}}_press_params": "Параметры нажатий",
+                "in{{in_num}}_debounce_time": "Время подавления дребезга (мс)",
+                "in{{in_num}}_debounce_time_description": "Для распознавания нажатий должно быть в 5-10 раз меньше времени ожидания второго нажатия. Задерживает реакцию на нажатия",
+                "in{{in_num}}_long_press_time": "Время длинного нажатия (мс)",
+                "in{{in_num}}_long_press_time_description": "Нажатие дольше этого времени считается длинным",
+                "in{{in_num}}_second_press_wait": "Время ожидания второго нажатия (мс)",
+                "in{{in_num}}_second_press_wait_description": "Если за это время второго нажатия не было, нажатие считается одиночным. 0 отключает все нажатия, кроме одиночного и длинного. Задерживает реакцию на одиночное нажатие",
+                "di_{{in_num}}": "Вход {{in_num}}",
+                "count_{{in_num}}": "Вход {{in_num}}: счетчик замыканий",
+                {% for press in PRESS_COUNTERS -%}
+                "count_{{press[0]}}_{{in_num}}": "Вход {{in_num}}: счетчик {{press[2]}} нажатий",
+                {% endfor -%}
+                {% endfor -%}
+
+                "g_general": "Общее",
+                "baud_rate": "Скорость обмена",
+                "baud_rate_description": "Перед изменением параметра убедитесь, что связь с устройством установлена. Выберите нужную скорость обмена, сохраните конфигурацию, а затем укажите в настройках порта эту же скорость",
+                {% for rate in BAUD_RATES -%}
+                "baud_rate_enum_{{loop.index0}}": "{{rate * 100}}",
+                {% endfor -%}
+
+                "g_hw_info": "Данные модуля",
+                "sn": "Серийный номер",
+                "fw": "Версия прошивки",
+                "v_vin": "Напряжение питания",
+                "uptime": "Время работы с момента включения",
+                "v_min_vin": "Мин. напряжение питания с момента включения",
+                "t_mcu": "Температура МК",
+                "v_mcu": "Напряжение питания МК",
+                "v_min_mcu": "Мин. напряжение МК с момента включения"
+            }
+        }
+    }
+}
