@@ -1,3 +1,12 @@
+wb-mqtt-serial (2.304.0) stable; urgency=medium
+
+  * WB-MWAC* templates: add the actuator power auto off
+  * WB-MWAC* templates: the channels of outputs K1 and K2 are named
+    "Command K1" and "Command K2", as in the WB-MR templates: they show the
+    command of the output, not the relay state
+
+ -- Ilia Skochilov <ilia.skochilov@wirenboard.com>  Tue, 22 Dec 2026 10:14:04 +0300
+
 wb-mqtt-serial (2.303.0) stable; urgency=medium
 
   * New WB-DALI template wb-dali-tpl1 made by WB-STD-001/002/003. The MQTT
