@@ -8,6 +8,7 @@
     "title": "WB-DALI_template_title",
     "device_type": "WB-DALI",
     "group": "g-wb",
+    "deprecated": true,
     "hw": [
         {
             "signature": "WB-DALI"
@@ -66,9 +67,10 @@
                 "id": "g_hw_info"
             }
         ],
-        "parameters": {
+        "parameters": [
             {% for ch in range(CHANNELS_NUMBER) -%}
-            "bus_{{ ch + 1 }}_power_supply": {
+            {
+                "id": "bus_{{ ch + 1 }}_power_supply",
                 "title": "Bus Power Supply",
                 "reg_type": "coil",
                 "address": {{ 1030 + ch }},
@@ -82,7 +84,8 @@
             },
             {% endfor -%}
             {% for in_num in range(INPUTS_NUMBER) -%}
-            "in{{in_num}}_debounce_ms": {
+            {
+                "id": "in{{in_num}}_debounce_ms",
                 "title": "debounce_time_title",
                 "description": "debounce_time_description",
                 "address": {{384 + in_num}},
@@ -93,7 +96,8 @@
                 "group": "g_in{{in_num}}",
                 "order": 2
             },
-            "in{{in_num}}_lp_hold_time": {
+            {
+                "id": "in{{in_num}}_lp_hold_time",
                 "group": "gg_in{{in_num}}_press_params",
                 "order": 1,
                 "title": "lp_hold_time_title",
@@ -104,7 +108,8 @@
                 "min": 500,
                 "max": 5000
             },
-            "in{{in_num}}_secp_waiting_time": {
+            {
+                "id": "in{{in_num}}_secp_waiting_time",
                 "group": "gg_in{{in_num}}_press_params",
                 "title": "secp_waiting_time_title",
                 "description": "secp_waiting_time_description",
@@ -116,7 +121,8 @@
                 "max": 2000
             },
             {% endfor -%}
-            "baud_rate": {
+            {
+                "id": "baud_rate",
                 "title": "Baud rate",
                 "description": "baud_rate_description",
                 "address": 110,
@@ -133,7 +139,7 @@
                 "group": "general",
                 "order": 1
             }
-        },
+        ],
         "channels": [
             {% for ch in range(CHANNELS_NUMBER) -%}
             {
