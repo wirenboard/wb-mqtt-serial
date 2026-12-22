@@ -35,6 +35,8 @@ namespace
             LOG(Warn) << "no ports are polled, only RPC requests are served";
         } else if (polledConfig->PortConfigs.empty()) {
             LOG(Info) << "the configuration has no enabled ports, only RPC requests are served";
+        } else {
+            LOG(Info) << "polled ports: " << polledConfig->PortConfigs.size();
         }
     }
 
