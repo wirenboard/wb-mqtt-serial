@@ -1,3 +1,11 @@
+wb-mqtt-serial (2.268.0-wb109) stable; urgency=medium
+
+  * WB-MR and WB-MRWM2 templates: add the timer functions "On Pulse (Reset
+    Command)" and "Off Pulse (Reset Command)", they need firmware 1.28.0 for
+    WB-MR and 1.27.0 for WB-MRWM2
+
+ -- Ilia Skochilov <ilia.skochilov@wirenboard.com>  Thu, 24 Dec 2026 16:24:13 +0300
+
 wb-mqtt-serial (2.268.0-wb108) stable; urgency=medium
 
   * Faster polling of MTDX62-MB, the presence channel updates without
