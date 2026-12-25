@@ -1,3 +1,12 @@
+wb-mqtt-serial (2.305.0) stable; urgency=medium
+
+  * Add templates for FJ-1, FJ-8, SM-9 and LG-8 devices
+  * Updated all existing templates with the new "Use external temperature sensor" channel
+  * Disable sporadic for service channels that never used it: "Fw Version", "HW Version", "PROTO Version", "Signature"
+
+ -- external contributor: zwg3 <zwg.work.mail@gmail.com>  Wed, 25 Dec 2026 15:30:00 +0300
+
+
 wb-mqtt-serial (2.304.0) stable; urgency=medium
 
   * WB-MWAC* templates: add the actuator power auto off
