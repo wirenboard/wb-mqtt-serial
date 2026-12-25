@@ -1,4 +1,4 @@
-wb-mqtt-serial (2.303.1) stable; urgency=medium
+wb-mqtt-serial (2.304.1) stable; urgency=medium
 
   * Log the result of reading the configuration and why the ports are not
     polled when the service serves RPC requests only
@@ -6,7 +6,16 @@ wb-mqtt-serial (2.303.1) stable; urgency=medium
     refuses the credentials, systemd does not restart the service on exit
     code 2
 
- -- Nikolay Korotkiy <nikolay.korotkiy@wirenboard.com>  Tue, 22 Dec 2026 01:56:27 +0400
+ -- Nikolay Korotkiy <nikolay.korotkiy@wirenboard.com>  Fri, 25 Dec 2026 01:56:27 +0400
+
+wb-mqtt-serial (2.304.0) stable; urgency=medium
+
+  * WB-MWAC* templates: add the actuator power auto off
+  * WB-MWAC* templates: the channels of outputs K1 and K2 are named
+    "Command K1" and "Command K2", as in the WB-MR templates: they show the
+    command of the output, not the relay state
+
+ -- Ilia Skochilov <ilia.skochilov@wirenboard.com>  Tue, 22 Dec 2026 10:14:04 +0300
 
 wb-mqtt-serial (2.303.0) stable; urgency=medium
 

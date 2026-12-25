@@ -18,6 +18,35 @@
         {% set _ = MAPPING_MATRIX_ACTIONS.append((on_close, on_open)) -%}
     {% endfor -%}
 {% endfor -%}
+
+{#- Actuator power auto off: one relay selects the direction of the actuator, the other relay switches its power -#}
+{% set ACTUATOR_POWER_AUTO_OFF_FW = "1.29.0" -%}
+{% set CONTROL_ON_K1 = 1 -%}
+{% set CONTROL_ON_K2 = 2 -%}
+{#- Outputs are regular, also for configs and firmware without the parameter -#}
+{% set ACTUATOR_MODE_OFF = "isDefined(actuator1_power_auto_off)==0||actuator1_power_auto_off==0" -%}
+{% set ACTUATOR_MODE_ON = "actuator1_power_auto_off>0" -%}
+{#- Condition for a relay that selects the direction of actuator 1, by relay output number -#}
+{% set ACTUATOR_CONTROL_RELAY = {1: "actuator1_power_auto_off==" ~ CONTROL_ON_K1, 2: "actuator1_power_auto_off==" ~ CONTROL_ON_K2} -%}
+{#- Actions for the output that selects the direction of actuator 1, in the order of their register values -#}
+{% set ACTUATOR_ACTIONS = [OUTPUT_ACTIONS[0], ("actuator_action_close", "Закрыть"), ("actuator_action_open", "Открыть"), OUTPUT_ACTIONS[3]] -%}
+{#- English titles of the actions: the other actions are titled by their translation keys -#}
+{% set ACTION_TITLES_EN = {"actuator_action_close": "Close", "actuator_action_open": "Open"} -%}
+{#- Mapping-matrix value for the output that selects the direction = 4 * action on close + action on open -#}
+{% set ACTUATOR_MAPPING_MATRIX_ACTIONS = [] -%}
+{% for on_close in ACTUATOR_ACTIONS -%}
+    {% for on_open in ACTUATOR_ACTIONS -%}
+        {% set _ = ACTUATOR_MAPPING_MATRIX_ACTIONS.append((on_close, on_open)) -%}
+    {% endfor -%}
+{% endfor -%}
+{#- Pairs of actions that name an actuator action: the other pairs are translated with the output actions -#}
+{% set ACTUATOR_ONLY_PAIRS = ACTUATOR_MAPPING_MATRIX_ACTIONS | reject("in", MAPPING_MATRIX_ACTIONS) | list -%}
+{#- Declarations of an input action for an output: (condition suffix, the output selects the direction of actuator 1).
+    The output that switches the actuator power has no declaration in the actuator mode -#}
+{% set OUTPUT_VARIANTS = {
+    OUT_NUM_K1: [("&&(" ~ ACTUATOR_MODE_OFF ~ ")", false), ("&&" ~ ACTUATOR_CONTROL_RELAY[OUT_NUM_K1], true)],
+    OUT_NUM_K2: [("&&(" ~ ACTUATOR_MODE_OFF ~ ")", false), ("&&" ~ ACTUATOR_CONTROL_RELAY[OUT_NUM_K2], true)]
+} -%}
 {
     "title": "WB-MWAC_template_title",
     "device_type": "WB-MWAC",
@@ -87,11 +116,17 @@
             {% endfor -%}
             {
                 "title": "Outputs",
+                "description": "outputs_description",
                 "id": "outputs"
             },
             {
-                "title": "Output Safe State",
-                "description": "outputs_safe_state_description",
+                "title": "Outputs",
+                "description": "outputs_actuator_description",
+                "id": "outputs",
+                "fw": "{{ ACTUATOR_POWER_AUTO_OFF_FW }}"
+            },
+            {
+                "title": "Safe State",
                 "id": "gg_outputs_safe_state",
                 "group": "outputs"
             },
@@ -106,8 +141,20 @@
                 }
             },
             {
+                "id": "g_actuator_power_auto_off",
+                "description": "g_actuator_power_auto_off_description"
+            },
+            {
+                "id": "gg_actuator_power_auto_off_channels",
+                "group": "g_actuator_power_auto_off",
+                "ui_options": {
+                    "wb": {
+                        "disable_title": true
+                    }
+                }
+            },
+            {
                 "title": "Safety Mode",
-                "description": "safety_mode_description",
                 "id": "g_safety"
             },
             {
@@ -117,13 +164,13 @@
             },
             {
                 "title": "Safety Behaviour",
-                "description": "safety_behaviour_description",
                 "id": "gg_safety_behaviour",
                 "group": "g_safety"
             },
             {
                 "title": "Inputs Control In Safety Mode",
                 "id": "gg_safety_input_control",
+                "description": "inputs_control_in_safety_mode_description",
                 "group": "g_safety"
             },
             {
@@ -136,11 +183,12 @@
             }
         ],
 
-        "parameters": {
+        "parameters": [
             {% for in_num in range(1, INPUTS_NUMBER + 1) -%}
             {% set letter = "S" if in_num < 4 else "F" -%}
             {% set in_num_offset = 0 if in_num < 4 else 3 -%}
-            "in{{ in_num }}_mode": {
+            {
+                "id": "in{{ in_num }}_mode",
                 "title": "Mode",
                 "address": {{ 8 + in_num }},
                 "reg_type": "holding",
@@ -161,7 +209,8 @@
                 "group": "input_f{{ in_num }}",
                 "order": 1
             },
-            "in{{ in_num }}_sensor_type": {
+            {
+                "id": "in{{ in_num }}_sensor_type",
                 "title": "Sensor Type",
                 "address": {{ 521 + in_num }},
                 "reg_type": "holding",
@@ -176,7 +225,8 @@
                 "order": 2,
                 "condition": "in{{ in_num }}_mode==5"
             },
-            "in{{ in_num }}_debounce_ms": {
+            {
+                "id": "in{{ in_num }}_debounce_ms",
                 "title": "Debounce Time (ms)",
                 "description": "debounce_description",
                 "address": {{ 19 + in_num }},
@@ -188,7 +238,8 @@
                 "order": 3,
                 "condition": "in{{ in_num }}_mode=={{ IN_MODE_BUTTON }}"
             },
-            "in{{ in_num }}_debounce_ms_no_buttons": {
+            {
+                "id": "in{{ in_num }}_debounce_ms_no_buttons",
                 "title": "Debounce Time (ms)",
                 "description": "debounce_description_no_buttons",
                 "address": {{ 19 + in_num }},
@@ -200,7 +251,8 @@
                 "order": 3,
                 "condition": "in{{ in_num }}_mode!={{ IN_MODE_BUTTON }}"
             },
-            "in{{ in_num }}_lp_hold_time": {
+            {
+                "id": "in{{ in_num }}_lp_hold_time",
                 "group": "gg_in{{ in_num }}_press_params",
                 "title": "lp_hold_time_title",
                 "order": 1,
@@ -211,7 +263,8 @@
                 "max": 5000,
                 "condition": "in{{ in_num }}_mode=={{ IN_MODE_BUTTON }}"
             },
-            "in{{ in_num }}_secp_waiting_time": {
+            {
+                "id": "in{{ in_num }}_secp_waiting_time",
                 "group": "gg_in{{ in_num }}_press_params",
                 "title": "secp_waiting_time_title",
                 "description": "secp_waiting_time_description",
@@ -224,7 +277,10 @@
                 "condition": "in{{ in_num }}_mode=={{ IN_MODE_BUTTON }}"
             },
             {% for out_num in range(1, OUTPUTS_NUMBER + 1) -%}
-            "in{{ in_num }}_out{{ out_num }}_sp": {
+            {% for cond, actuator in OUTPUT_VARIANTS.get(out_num, [("", false)]) -%}
+            {% set actions = ACTUATOR_ACTIONS if actuator else OUTPUT_ACTIONS -%}
+            {
+                "id": "in{{ in_num }}_out{{ out_num }}_sp",
                 "group": "gg_in{{ in_num }}_out{{ out_num }}_button_actions",
                 "title": "Short Press",
                 "order": 3,
@@ -236,11 +292,13 @@
                 "enum_titles": [{% for action in OUTPUT_ACTIONS[:2] %}"{{ action[0] }}"{% if not loop.last %}, {% endif %}{% endfor %}],
                 {% else %}
                 "enum": [0, 1, 2, 3],
-                "enum_titles": [{% for action in OUTPUT_ACTIONS %}"{{ action[0] }}"{% if not loop.last %}, {% endif %}{% endfor %}],
+                "enum_titles": [{% for action in actions %}"{{ action[0] }}"{% if not loop.last %}, {% endif %}{% endfor %}],
                 {% endif -%}
-                "condition": "in{{ in_num }}_mode=={{ IN_MODE_BUTTON }}"
+                {% if actuator %}"fw": "{{ ACTUATOR_POWER_AUTO_OFF_FW }}",{% endif %}
+                "condition": "in{{ in_num }}_mode=={{ IN_MODE_BUTTON }}{{ cond }}"
             },
-            "in{{in_num}}_out{{ out_num }}_lp": {
+            {
+                "id": "in{{in_num}}_out{{ out_num }}_lp",
                 "group": "gg_in{{ in_num }}_out{{ out_num }}_button_actions",
                 "title": "Long Press",
                 "order": 4,
@@ -252,11 +310,13 @@
                 "enum_titles": [{% for action in OUTPUT_ACTIONS[:2] %}"{{ action[0] }}"{% if not loop.last %}, {% endif %}{% endfor %}],
                 {% else %}
                 "enum": [0, 1, 2, 3],
-                "enum_titles": [{% for action in OUTPUT_ACTIONS %}"{{ action[0] }}"{% if not loop.last %}, {% endif %}{% endfor %}],
+                "enum_titles": [{% for action in actions %}"{{ action[0] }}"{% if not loop.last %}, {% endif %}{% endfor %}],
                 {% endif -%}
-                "condition": "in{{ in_num }}_mode=={{ IN_MODE_BUTTON }}"
+                {% if actuator %}"fw": "{{ ACTUATOR_POWER_AUTO_OFF_FW }}",{% endif %}
+                "condition": "in{{ in_num }}_mode=={{ IN_MODE_BUTTON }}{{ cond }}"
             },
-            "in{{ in_num }}_out{{ out_num }}_dp": {
+            {
+                "id": "in{{ in_num }}_out{{ out_num }}_dp",
                 "group": "gg_in{{ in_num }}_out{{ out_num }}_button_actions",
                 "title": "Double Press",
                 "order": 5,
@@ -268,11 +328,13 @@
                 "enum_titles": [{% for action in OUTPUT_ACTIONS[:2] %}"{{ action[0] }}"{% if not loop.last %}, {% endif %}{% endfor %}],
                 {% else %}
                 "enum": [0, 1, 2, 3],
-                "enum_titles": [{% for action in OUTPUT_ACTIONS %}"{{ action[0] }}"{% if not loop.last %}, {% endif %}{% endfor %}],
+                "enum_titles": [{% for action in actions %}"{{ action[0] }}"{% if not loop.last %}, {% endif %}{% endfor %}],
                 {% endif -%}
-                "condition": "in{{ in_num }}_mode=={{ IN_MODE_BUTTON }}"
+                {% if actuator %}"fw": "{{ ACTUATOR_POWER_AUTO_OFF_FW }}",{% endif %}
+                "condition": "in{{ in_num }}_mode=={{ IN_MODE_BUTTON }}{{ cond }}"
             },
-            "in{{ in_num }}_out{{ out_num }}_slp": {
+            {
+                "id": "in{{ in_num }}_out{{ out_num }}_slp",
                 "group": "gg_in{{ in_num }}_out{{ out_num }}_button_actions",
                 "title": "Short Then Long Press",
                 "order": 6,
@@ -284,20 +346,27 @@
                 "enum_titles": [{% for action in OUTPUT_ACTIONS[:2] %}"{{ action[0] }}"{% if not loop.last %}, {% endif %}{% endfor %}],
                 {% else %}
                 "enum": [0, 1, 2, 3],
-                "enum_titles": [{% for action in OUTPUT_ACTIONS %}"{{ action[0] }}"{% if not loop.last %}, {% endif %}{% endfor %}],
+                "enum_titles": [{% for action in actions %}"{{ action[0] }}"{% if not loop.last %}, {% endif %}{% endfor %}],
                 {% endif -%}
-                "condition": "in{{ in_num }}_mode=={{ IN_MODE_BUTTON }}"
+                {% if actuator %}"fw": "{{ ACTUATOR_POWER_AUTO_OFF_FW }}",{% endif %}
+                "condition": "in{{ in_num }}_mode=={{ IN_MODE_BUTTON }}{{ cond }}"
             },
             {% endfor -%}
+            {% endfor -%}
             {% for out_num in range(1, OUTPUTS_NUMBER + 1) -%}
-            "in{{ in_num }}_out{{ out_num }}_actions": {
+            {% for cond, actuator in OUTPUT_VARIANTS.get(out_num, [("", false)]) -%}
+            {
+                "id": "in{{ in_num }}_out{{ out_num }}_actions",
                 "group": "gg_in{{ in_num }}_mapping_matrix_actions",
-                "title": {% if out_num == OUT_NUM_ALARM %}"Leakage Mode"{% elif out_num == OUT_NUM_CLEANING_MODE %}"Wet Cleaning Mode"{% else %}"Output K{{ out_num }}"{% endif %},
+                "title": {% if actuator %}"actuator1"{% elif out_num == OUT_NUM_ALARM %}"Leakage Mode"{% elif out_num == OUT_NUM_CLEANING_MODE %}"Wet Cleaning Mode"{% else %}"Output K{{ out_num }}"{% endif %},
                 "order": {{ out_num }},
                 "address": {{ 384 + ((in_num - 1) * 8) + (out_num - 1) }},
                 "reg_type": "holding",
                 {% if out_num == OUT_NUM_CLEANING_MODE -%}
                 "fw": "1.21.0",
+                {% endif -%}
+                {% if actuator -%}
+                "fw": "{{ ACTUATOR_POWER_AUTO_OFF_FW }}",
                 {% endif -%}
                 {%- if in_num < 4 %}
                 "default": {% if in_num == 1 and out_num == OUT_NUM_K1 %}9{% elif in_num == 2 and out_num == OUT_NUM_K2 %}9{% elif in_num == 3 and out_num == OUT_NUM_ALARM %}4{% else %}0{% endif %},
@@ -306,19 +375,23 @@
                 {%- endif %}
                 "enum": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
                 "enum_titles": [
-                    {% for on_close, on_open in MAPPING_MATRIX_ACTIONS -%}
+                    {% for on_close, on_open in (ACTUATOR_MAPPING_MATRIX_ACTIONS if actuator else MAPPING_MATRIX_ACTIONS) -%}
                     "{{ on_close[0] }} / {{ on_open[0] }}"{% if not loop.last %},{% endif %}
                     {% endfor %}
                 ],
-                "condition": "in{{ in_num }}_mode==4"
+                "condition": "in{{ in_num }}_mode==4{{ cond }}"
             },
+            {% endfor -%}
             {% endfor -%}
             {#- Leakage sensor mode: the firmware performs only the action on contact closure,
                 the high two bits of the same register as in mode 4 -#}
             {% for out_num in range(1, OUTPUTS_NUMBER) -%}
-            "in{{ in_num }}_out{{ out_num }}_actions_20min": {
+            {% for cond, actuator in OUTPUT_VARIANTS.get(out_num, [("", false)]) -%}
+            {% set actions = ACTUATOR_ACTIONS if actuator else OUTPUT_ACTIONS -%}
+            {
+                "id": "in{{ in_num }}_out{{ out_num }}_actions_20min",
                 "group": "gg_in{{ in_num }}_leakage_sensor_actions",
-                "title": {% if out_num == OUT_NUM_ALARM %}"Leakage Mode"{% else %}"Output K{{ out_num }}"{% endif %},
+                "title": {% if actuator %}"actuator1"{% elif out_num == OUT_NUM_ALARM %}"Leakage Mode"{% else %}"Output K{{ out_num }}"{% endif %},
                 "order": {{ out_num }},
                 "address": {{ 384 + ((in_num - 1) * 8) + (out_num - 1) }},
                 "reg_type": "holding",
@@ -328,12 +401,68 @@
                 "default": {% if out_num == OUT_NUM_ALARM %}8{% else %}4{% endif %},
                 {%- endif %}
                 "enum": [0, 4, 8, 12],
-                "enum_titles": [{% for action in OUTPUT_ACTIONS %}"{{ action[0] }}"{% if not loop.last %}, {% endif %}{% endfor %}],
-                "condition": "in{{ in_num }}_mode==5"
+                "enum_titles": [{% for action in actions %}"{{ action[0] }}"{% if not loop.last %}, {% endif %}{% endfor %}],
+                {% if actuator %}"fw": "{{ ACTUATOR_POWER_AUTO_OFF_FW }}",{% endif %}
+                "condition": "in{{ in_num }}_mode==5{{ cond }}"
             },
             {% endfor -%}
             {% endfor -%}
-            "outputs_buzzer_beep_duration": {
+            {% endfor -%}
+            {
+                "id": "actuator1_power_auto_off",
+                "address": 1280,
+                "reg_type": "holding",
+                "fw": "{{ ACTUATOR_POWER_AUTO_OFF_FW }}",
+                "enum": [0, {{ CONTROL_ON_K1 }}, {{ CONTROL_ON_K2 }}],
+                "default": 0,
+                "enum_titles": [
+                    "actuator1_power_auto_off_enum_0",
+                    "actuator1_power_auto_off_enum_1",
+                    "actuator1_power_auto_off_enum_2"
+                ],
+                "group": "g_actuator_power_auto_off",
+                "order": 1
+            },
+            {
+                "id": "actuator1_open_time",
+                "address": 1328,
+                "reg_type": "holding",
+                "fw": "{{ ACTUATOR_POWER_AUTO_OFF_FW }}",
+                "scale": 0.1,
+                "min": 1,
+                "max": 600,
+                "default": 30,
+                "group": "g_actuator_power_auto_off",
+                "order": 2,
+                "condition": "{{ ACTUATOR_MODE_ON }}"
+            },
+            {
+                "id": "actuator1_close_time",
+                "address": 1332,
+                "reg_type": "holding",
+                "fw": "{{ ACTUATOR_POWER_AUTO_OFF_FW }}",
+                "scale": 0.1,
+                "min": 1,
+                "max": 600,
+                "default": 30,
+                "group": "g_actuator_power_auto_off",
+                "order": 3,
+                "condition": "{{ ACTUATOR_MODE_ON }}"
+            },
+            {
+                "id": "actuator1_deadtime",
+                "address": 1336,
+                "reg_type": "holding",
+                "fw": "{{ ACTUATOR_POWER_AUTO_OFF_FW }}",
+                "min": 50,
+                "max": 10000,
+                "default": 500,
+                "group": "g_actuator_power_auto_off",
+                "order": 4,
+                "condition": "{{ ACTUATOR_MODE_ON }}"
+            },
+            {
+                "id": "outputs_buzzer_beep_duration",
                 "title": "Buzzer Beep Duration When Leak Detected (s)",
                 "description": "buzzer_beep_duration_description",
                 "address": 954,
@@ -345,17 +474,19 @@
                 "fw": "1.25.0",
                 "order": 1
             },
-            "outputs_restore_state": {
-                "title": "Relays State After Power On",
+            {
+                "id": "outputs_restore_state",
+                "title": "Action After Power On",
                 "address": 6,
                 "reg_type": "holding",
                 "enum": [0, 1],
                 "default": 0,
-                "enum_titles": ["Switch Output To Safe State", "Restore Last State"],
+                "enum_titles": ["Switch To Safe State", "Restore Last State"],
                 "group": "outputs",
                 "order": 2
             },
-            "safety_timer_s": {
+            {
+                "id": "safety_timer_s",
                 "title": "Safety Poll Timeout (s)",
                 "description": "poll_timeout_description",
                 "address": 8,
@@ -366,7 +497,8 @@
                 "group": "g_safety",
                 "order": 2
             },
-            "baud_rate": {
+            {
+                "id": "baud_rate",
                 "title": "Baud Rate",
                 "description": "baud_rate_description",
                 "address": 110,
@@ -374,19 +506,21 @@
                 "enum": [96, 192, 384, 576, 1152],
                 "default": 96,
                 "enum_titles": [
-                    "9600",
-                    "19200",
-                    "38400",
-                    "57600",
-                    "115200"
+                    "9600 bps",
+                    "19200 bps",
+                    "38400 bps",
+                    "57600 bps",
+                    "115200 bps"
                 ],
                 "group": "general",
                 "order": 1
             },
             {% for out_num in range(1, OUTPUTS_NUMBER) -%}
-            "out{{ out_num }}_safe_state": {
+            {
+                "id": "out{{ out_num }}_safe_state",
                 "title": {% if out_num == OUT_NUM_ALARM %}"Leakage Mode"{% else %}"Output K{{ out_num }}"{% endif %},
                 "group": "gg_outputs_safe_state",
+                {% if out_num in ACTUATOR_CONTROL_RELAY %}"condition": "{{ ACTUATOR_MODE_OFF }}",{% endif %}
                 "order": {{ out_num }},
                 "address": {{ 930 + (out_num - 1) }},
                 "reg_type": "holding",
@@ -397,9 +531,29 @@
                     "On"
                 ]
             },
-            "out{{ out_num }}_safety_behaviour": {
+            {% if out_num in ACTUATOR_CONTROL_RELAY -%}
+            {
+                "id": "out{{ out_num }}_safe_state",
+                "title": "actuator1",
+                "group": "gg_outputs_safe_state",
+                "condition": "{{ ACTUATOR_CONTROL_RELAY[out_num] }}",
+                "order": {{ out_num }},
+                "address": {{ 930 + (out_num - 1) }},
+                "reg_type": "holding",
+                "fw": "{{ ACTUATOR_POWER_AUTO_OFF_FW }}",
+                "default": 0,
+                "enum": [0, 1],
+                "enum_titles": [
+                    "actuator_state_closed",
+                    "actuator_state_open"
+                ]
+            },
+            {% endif -%}
+            {
+                "id": "out{{ out_num }}_safety_behaviour",
                 "title": {% if out_num == OUT_NUM_ALARM %}"Leakage Mode"{% else %}"Output K{{ out_num }}"{% endif %},
                 "group": "gg_safety_behaviour",
+                {% if out_num in ACTUATOR_CONTROL_RELAY %}"condition": "{{ ACTUATOR_MODE_OFF }}",{% endif %}
                 "order": {{ out_num }},
                 "address": {{ 938 + (out_num - 1) }},
                 "reg_type": "holding",
@@ -407,12 +561,32 @@
                 "enum": [0, 1],
                 "enum_titles": [
                     "No Action",
-                    "Switch Output To Safe State"
+                    "Switch To Safe State"
                 ]
             },
-            "out{{ out_num }}_safety_input_control": {
+            {% if out_num in ACTUATOR_CONTROL_RELAY -%}
+            {
+                "id": "out{{ out_num }}_safety_behaviour",
+                "title": "actuator1",
+                "group": "gg_safety_behaviour",
+                "condition": "{{ ACTUATOR_CONTROL_RELAY[out_num] }}",
+                "order": {{ out_num }},
+                "address": {{ 938 + (out_num - 1) }},
+                "reg_type": "holding",
+                "fw": "{{ ACTUATOR_POWER_AUTO_OFF_FW }}",
+                "default": 0,
+                "enum": [0, 1],
+                "enum_titles": [
+                    "No Action",
+                    "Switch To Safe State"
+                ]
+            },
+            {% endif -%}
+            {
+                "id": "out{{ out_num }}_safety_input_control",
                 "title": {% if out_num == OUT_NUM_ALARM %}"Leakage Mode"{% else %}"Output K{{ out_num }}"{% endif %},
                 "group": "gg_safety_input_control",
+                {% if out_num in ACTUATOR_CONTROL_RELAY %}"condition": "{{ ACTUATOR_MODE_OFF }}",{% endif %}
                 "order": {{ out_num }},
                 "address": {{ 946 + (out_num - 1) }},
                 "reg_type": "holding",
@@ -424,9 +598,29 @@
                     "Enable Only In Safety Mode"
                 ]
             },
+            {% if out_num in ACTUATOR_CONTROL_RELAY -%}
+            {
+                "id": "out{{ out_num }}_safety_input_control",
+                "title": "actuator1",
+                "group": "gg_safety_input_control",
+                "condition": "{{ ACTUATOR_CONTROL_RELAY[out_num] }}",
+                "order": {{ out_num }},
+                "address": {{ 946 + (out_num - 1) }},
+                "reg_type": "holding",
+                "fw": "{{ ACTUATOR_POWER_AUTO_OFF_FW }}",
+                "default": 0,
+                "enum": [0, 1, 2],
+                "enum_titles": [
+                    "Don't Change",
+                    "Disable In Safety Mode",
+                    "Enable Only In Safety Mode"
+                ]
+            },
+            {% endif -%}
             {% endfor -%}
 
-            "wet_cleaning_mode_timer_min": {
+            {
+                "id": "wet_cleaning_mode_timer_min",
                 "title": "Wet Cleaning Mode Timer (min)",
                 "address": 975,
                 "reg_type": "holding",
@@ -436,7 +630,7 @@
                 "group": "wet_cleaning_mode",
                 "order": 1
             }
-        },
+        ],
 
         "channels": [
             {% for lp_in_num in range(1, LP_INPUTS_NUMBER + 1) -%}
@@ -555,9 +749,43 @@
                 "address": {{ out_num - 1 }},
                 "type": "switch",
                 "sporadic": true,
-                "group": "gg_outputs_channels"
+                "group": "gg_outputs_channels",
+                "condition": "{{ ACTUATOR_MODE_OFF }}"
+            },
+            {
+                "name": "K{{ out_num }}",
+                "reg_type": "coil",
+                "address": {{ out_num - 1 }},
+                "type": "switch",
+                "readonly": true,
+                "sporadic": true,
+                "fw": "{{ ACTUATOR_POWER_AUTO_OFF_FW }}",
+                "group": "gg_outputs_channels",
+                "condition": "{{ ACTUATOR_MODE_ON }}"
             },
             {% endfor -%}
+            {
+                "name": "actuator1_open",
+                "reg_type": "coil",
+                "address": 16,
+                "type": "switch",
+                "enabled": false,
+                "sporadic": true,
+                "fw": "{{ ACTUATOR_POWER_AUTO_OFF_FW }}",
+                "group": "gg_actuator_power_auto_off_channels",
+                "condition": "{{ ACTUATOR_MODE_ON }}"
+            },
+            {
+                "name": "actuator1_close",
+                "reg_type": "coil",
+                "address": 17,
+                "type": "switch",
+                "enabled": false,
+                "sporadic": true,
+                "fw": "{{ ACTUATOR_POWER_AUTO_OFF_FW }}",
+                "group": "gg_actuator_power_auto_off_channels",
+                "condition": "{{ ACTUATOR_MODE_ON }}"
+            },
             {
                 "name": "Alarm",
                 "reg_type": "coil",
@@ -605,7 +833,8 @@
                 "name": "Uptime",
                 "reg_type": "input",
                 "address": 104,
-                "type": "text",
+                "type": "value",
+                "units": "s",
                 "format": "u32",
                 "enabled": false,
                 "group": "hw_info"
@@ -635,8 +864,8 @@
                 "Serial": "Serial Number",
                 "FW Version": "Firmware Version",
                 "WB-MWAC_template_title": "WB-MWAC (water leak and meters controller)",
-                "baud_rate_description": "Make sure that communication with device is established before changing this parameter. Select required baud rate, save configuration and then change port baud rate to the same value.",
-                "Uptime": "Uptime (s)",
+                "baud_rate_description": "Make sure that communication with device is established before changing this parameter. Select required baud rate, save configuration and then change port baud rate to the same value",
+                "Uptime": "Uptime",
                 "Input Voltage": "Supply Voltage",
 
                 {% for in_num in range(1, INPUTS_NUMBER + 1) -%}
@@ -647,13 +876,34 @@
                 "Input {{ input_name }} Shortlong Press Counter": "Input {{ input_name }} Short Then Long Press Counter",
                 {% endfor -%}
                 {% for out_num in range(1, OUTPUTS_NUMBER - 1) -%}
-                "K{{ out_num }}": "Output K{{ out_num }}",
+                "K{{ out_num }}": "Command K{{ out_num }}",
                 {% endfor -%}
 
-                "safety_mode_description": "When RS-485 connection is lost, the flood protection module will work autonomously. However, it is possible to set a certain state of the outputs and \"Leak\" mode in case of connection loss. For this purpose, there is a safety mode.",
-                "safety_behaviour_description": "Safe state is configured on \"Outputs\" tab.",
-                "outputs_safe_state_description": "State for safe mode and \"Relays State After Power On\" settings.",
+                "outputs_description": "Outputs K1/K2 are relays with changeover contacts. Off - C and NC are closed, On - C and NO are closed",
+                "outputs_actuator_description": "Outputs K1/K2 are relays with changeover contacts. Off - C and NC are closed, On - C and NO are closed. If both outputs are taken by one actuator (for the power auto off function), see \"Actuator Power Auto Off\"",
+                "g_actuator_power_auto_off": "Actuator Power Auto Off",
+                "g_actuator_power_auto_off_description": "For actuators with two control wires (open and close). The actuator takes both outputs. The control output selects the direction: to close - C and NC are closed, to open - C and NO are closed. The power output closes C and NO for the set time",
+                "actuator1_power_auto_off": "Use Outputs K1 And K2 For Actuator 1",
+                "actuator1_power_auto_off_enum_0": "No, K1 And K2 - Regular Outputs",
+                "actuator1_power_auto_off_enum_1": "Yes, K1 - Control, K2 - Power",
+                "actuator1_power_auto_off_enum_2": "Yes, K2 - Control, K1 - Power",
+                "actuator1_open_time": "Opening Time (s)",
+                "actuator1_close_time": "Closing Time (s)",
+                "actuator1_deadtime": "Output Switching Pause (ms)",
+                "actuator1_open": "Open Actuator 1",
+                "actuator1_close": "Close Actuator 1",
+                "actuator1": "Actuator 1",
+                "actuator_state_closed": "Closed",
+                "actuator_state_open": "Open",
+                {% for key, title in ACTION_TITLES_EN.items() -%}
+                "{{ key }}": "{{ title }}",
+                {% endfor -%}
+                {% for on_close, on_open in ACTUATOR_ONLY_PAIRS -%}
+                "{{ on_close[0] }} / {{ on_open[0] }}": "{{ ACTION_TITLES_EN.get(on_close[0], on_close[0]) }} / {{ ACTION_TITLES_EN.get(on_open[0], on_open[0]) }}",
+                {% endfor -%}
+
                 "poll_timeout_description": "Time in seconds without modbus polling before activation safety mode. Actions in safety mode are configured using appropriate parameters",
+                "inputs_control_in_safety_mode_description": "Does not affect \"Leakage Sensor\" mode",
                 "buzzer_beep_duration_description": "0 - without timeout",
 
                 "debounce_description": "For press detection must be 5-10 times less than second press waiting time. Adds a delay to the response to presses",
@@ -670,7 +920,7 @@
             "ru": {
                 "WB-MWAC_template_title": "WB-MWAC (модуль контроля протечек и расхода воды )",
                 "Baud Rate": "Скорость обмена",
-                "baud_rate_description": "Перед изменением параметра убедитесь, что связь с устройством установлена. Выберите нужную скорость обмена, сохраните конфигурацию, а затем укажите в настройках порта эту же скорость.",
+                "baud_rate_description": "Перед изменением параметра убедитесь, что связь с устройством установлена. Выберите нужную скорость обмена, сохраните конфигурацию, а затем укажите в настройках порта эту же скорость",
 
                 "Counters": "Счетчики",
 
@@ -715,39 +965,55 @@
                 {% endfor -%}
 
                 {% for out_num in range(1, OUTPUTS_NUMBER - 1) -%}
-                "K{{ out_num }}": "Выход K{{ out_num }}",
+                "K{{ out_num }}": "Команда K{{ out_num }}",
                 "Output K{{ out_num }}": "Выход K{{ out_num }}",
                 "Output K{{ out_num }} Actions": "Действия для выхода K{{ out_num }}",
                 {% endfor -%}
+                "outputs_description": "Выходы K1/K2 - реле с переключающими контактами. Выключен - замкнуты C и NC, включен - замкнуты C и NO",
+                "outputs_actuator_description": "Выходы K1/K2 - реле с переключающими контактами. Выключен - замкнуты C и NC, включен - замкнуты C и NO. Если оба выхода заняты одним приводом (для функции автоотключения), смотрите \"Автоотключение питания привода\"",
+
+                "g_actuator_power_auto_off": "Автоотключение питания привода",
+                "g_actuator_power_auto_off_description": "Для приводов с двумя управляющими проводами (открыть и закрыть). Привод занимает оба выхода. Выход управления выбирает направление: закрыть - замкнуты C и NC, открыть - замкнуты C и NO. Выход питания замыкает C и NO на заданное время",
+                "actuator1_power_auto_off": "Использовать выходы K1 и K2 для привода 1",
+                "actuator1_power_auto_off_enum_0": "Нет, K1 и K2 - обычные выходы",
+                "actuator1_power_auto_off_enum_1": "Да, K1 - управление, K2 - питание",
+                "actuator1_power_auto_off_enum_2": "Да, K2 - управление, K1 - питание",
+                "actuator1_open_time": "Время открытия (с)",
+                "actuator1_close_time": "Время закрытия (с)",
+                "actuator1_deadtime": "Пауза между переключениями выходов (мс)",
+                "actuator1_open": "Открыть привод 1",
+                "actuator1_close": "Закрыть привод 1",
+                "actuator1": "Привод 1",
+                "actuator_state_closed": "Закрыт",
+                "actuator_state_open": "Открыт",
+
                 "Leakage Mode": "Режим \"Протечка\"",
                 "Wet Cleaning Mode": "Влажная уборка",
                 "Alarm": "Режим \"Протечка\"",
                 "Serial": "Серийный номер",
                 "FW Version": "Версия прошивки",
                 "Input Voltage": "Напряжение питания",
-                "Uptime": "Время работы с момента включения (с)",
+                "Uptime": "Время работы с момента включения",
                 "MCU Temperature": "Температура МК",
                 "MCU Voltage": "Напряжение питания МК",
 
                 "Buzzer Beep Duration When Leak Detected (s)": "Длительность звукового сигнала при обнаружении протечки (с)",
-                "Relays State After Power On": "Состояние реле при подаче питания",
-                "Switch Output To Safe State": "Перевести выход в безопасное состояние",
+                "Action After Power On": "Действие при подаче питания",
+                "Switch To Safe State": "Перевести в безопасное состояние",
                 "Restore Last State": "Восстановить последнее состояние",
-                "Output Safe State": "Безопасное состояние выходов",
+                "Safe State": "Безопасное состояние",
                 "Off": "Выключен",
                 "On": "Включен",
                 "Safety Mode": "Безопасный режим",
                 "Safety Behaviour": "Действие в безопасном режиме",
                 "Safety Poll Timeout (s)": "Таймаут потери связи (с)",
-                "safety_mode_description": "При потере связи по RS-485 модуль защиты от протечек будет работать автономно. Однако есть возможность задать определенное состояние выходов и режима \"Протечка\" в случае обрыва связи. Для этого существует безопасный режим.",
-                "outputs_safe_state_description": "Состояние для безопасного режима и настройки \"Состояние реле при подаче питания\".",
                 "poll_timeout_description": "Время отсутствия опроса в секундах, после которого будет активирован безопасный режим. Действия в безопасном режиме настраиваются отдельно",
-                "safety_behaviour_description": "Безопасное состояние настраивается на вкладке \"Выходы\".",
                 "Inputs Control In Safety Mode": "Управление с входов в безопасном режиме",
+                "inputs_control_in_safety_mode_description": "Не влияет на режим \"Датчик протечки\"",
                 "Don't Change": "Не блокировать",
                 "Disable In Safety Mode": "Блокировать в безопасном режиме",
                 "Enable Only In Safety Mode": "Разрешить только в безопасном режиме",
-                "buzzer_beep_duration_description": "0 — без таймаута",
+                "buzzer_beep_duration_description": "0 - без таймаута",
 
                 "Short Press": "Короткое нажатие",
                 "Long Press": "Длинное нажатие",
@@ -764,14 +1030,20 @@
                 "secp_waiting_time_title": "Время ожидания второго нажатия (мс)",
                 "secp_waiting_time_description": "Если за указанное время второго нажатия не было - считаем нажатие одиночным. 0 - отключит все нажатия кроме короткого и длинного. Вносит задержку в реакцию на короткое нажатие",
 
-                {% for action in OUTPUT_ACTIONS -%}
+                {% for action in OUTPUT_ACTIONS + ACTUATOR_ACTIONS[1:3] -%}
                 "{{ action[0] }}": "{{ action[1] }}",
                 {% endfor -%}
-                {% for on_close, on_open in MAPPING_MATRIX_ACTIONS -%}
+                {% for on_close, on_open in MAPPING_MATRIX_ACTIONS + ACTUATOR_ONLY_PAIRS -%}
                 "{{ on_close[0] }} / {{ on_open[0] }}": "{{ on_close[1] }} / {{ on_open[1] | lower }}",
                 {% endfor -%}
                 "Actions For Outputs When The Input Is Closed / Opened": "Действия для выходов при замыкании / размыкании входа",
-                "Actions When Sensor Is Triggered": "Действия при срабатывании датчика"
+                "Actions When Sensor Is Triggered": "Действия при срабатывании датчика",
+
+                "9600 bps": "9600 бит/с",
+                "19200 bps": "19200 бит/с",
+                "38400 bps": "38400 бит/с",
+                "57600 bps": "57600 бит/с",
+                "115200 bps": "115200 бит/с"
             }
         }
     }
