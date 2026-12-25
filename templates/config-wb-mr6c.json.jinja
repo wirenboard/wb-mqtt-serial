@@ -489,18 +489,21 @@
             },
             "out{{out_num}}_timer_mode_selection": {
                 "title": "Function",
+                "description": "timer_function_description",
                 "group": "gg_timer_{{out_num}}",
                 "order": {{out_num}},
                 "address": {{1760 + out_num - 1}},
                 "reg_type": "holding",
                 "default": 0,
-                "enum": [0, 1, 2, 3, 4, 5],
+                "enum": [0, 1, 2, 3, 6, 4, 7, 5],
                 "enum_titles": [
                     "Not Used",
                     "On Delay",
                     "Off Delay",
                     "On Pulse",
+                    "On Pulse (Reset Command)",
                     "Off Pulse",
+                    "Off Pulse (Reset Command)",
                     "On/Off Cycle"
                 ],
                 "fw": "1.25.0",
@@ -546,7 +549,7 @@
                 "default": 3,
                 "fw": "1.25.0",
                 "description": "on_pulse_description",
-                "condition": "(isDefined(curtain{{curtain_num}}_mode)==0||curtain{{curtain_num}}_mode==0)&&out{{out_num}}_timer_mode_selection==3"
+                "condition": "(isDefined(curtain{{curtain_num}}_mode)==0||curtain{{curtain_num}}_mode==0)&&(out{{out_num}}_timer_mode_selection==3||out{{out_num}}_timer_mode_selection==6)"
             },
             "out{{out_num}}_off_pulse_params": {
                 "title": "Time (s)",
@@ -560,7 +563,7 @@
                 "default": 3,
                 "fw": "1.25.0",
                 "description": "off_pulse_description",
-                "condition": "(isDefined(curtain{{curtain_num}}_mode)==0||curtain{{curtain_num}}_mode==0)&&out{{out_num}}_timer_mode_selection==4"
+                "condition": "(isDefined(curtain{{curtain_num}}_mode)==0||curtain{{curtain_num}}_mode==0)&&(out{{out_num}}_timer_mode_selection==4||out{{out_num}}_timer_mode_selection==7)"
             },
             "out{{out_num}}_cyclic_on_time_params": {
                 "title": "On Time (s)",
@@ -933,7 +936,7 @@
                 "scale": 0.1,
                 "enabled": false,
                 "group": "gg_timer_channels",
-                "condition": "out{{out_num}}_timer_mode_selection==1||out{{out_num}}_timer_mode_selection==2||out{{out_num}}_timer_mode_selection==3||out{{out_num}}_timer_mode_selection==4"
+                "condition": "out{{out_num}}_timer_mode_selection==1||out{{out_num}}_timer_mode_selection==2||out{{out_num}}_timer_mode_selection==3||out{{out_num}}_timer_mode_selection==6||out{{out_num}}_timer_mode_selection==4||out{{out_num}}_timer_mode_selection==7"
             },
             {
                 "name": "Timer K{{out_num}}",
@@ -1097,6 +1100,7 @@
                 "startup_delay_description": "0...999 s",
                 "restart_delay_description": "0...999 s",
 
+                "timer_function_description": "The \"Reset Command\" functions are supported since firmware version 1.28.0, older firmware ignores them",
                 "on_delay_description": "0.1...6500",
                 "off_delay_description": "0.1...6500",
                 "on_pulse_description": "0.1...6500",
@@ -1231,11 +1235,14 @@
                 "restart_delay_description": "0...999 с",
 
                 "Function": "Функция",
+                "timer_function_description": "Функции \"со сбросом команды\" доступны с версии прошивки 1.28.0, более старые прошивки их игнорируют",
                 "Not Used": "Не используется",
                 "On Delay": "Задержка включения",
                 "Off Delay": "Задержка отключения",
                 "On Pulse": "Включить на время",
+                "On Pulse (Reset Command)": "Включить на время (со сбросом команды)",
                 "Off Pulse": "Отключить на время",
+                "Off Pulse (Reset Command)": "Отключить на время (со сбросом команды)",
                 "On/Off Cycle": "Цикл On/Off",
                 "On Time (s)": "Включено (с)",
                 "Off Time (s)": "Отключено (с)",
