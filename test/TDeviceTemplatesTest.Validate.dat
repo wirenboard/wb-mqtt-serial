@@ -312,6 +312,22 @@ ESCORT DB-2
 	Raw  =>  Raw
 	Serial  =>  Serial
 	Temperature  =>  Temperature
+EVAN Expert Plus
+	boiler_mode  =>  boiler_mode
+	error_code  =>  error_code
+	level_modulation  =>  level_modulation
+	setpoint_t_dhw  =>  setpoint_t_dhw
+	setpoint_t_heating  =>  setpoint_t_heating
+	setpoint_t_room  =>  setpoint_t_room
+	stages_night_max  =>  stages_night_max
+	state_dhw  =>  state_dhw
+	state_dhw_enable  =>  state_dhw_enable
+	state_modbus_active  =>  state_modbus_active
+	t_dhw  =>  t_dhw
+	t_heating  =>  t_heating
+	t_heating_max  =>  t_heating_max
+	t_outdoor  =>  t_outdoor
+	t_room  =>  t_room
 Energomera CE301/CE303
 	Frequency  =>  Frequency
 	Irms L1  =>  Irms L1
