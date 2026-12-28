@@ -28,6 +28,18 @@ namespace
         return cache;
     }
 
+    //! Without polled ports the service serves only RPC requests, config/Save can set the ports
+    void LogPolledConfig(PHandlerConfig polledConfig)
+    {
+        if (!polledConfig) {
+            LOG(Warn) << "no ports are polled, only RPC requests are served";
+        } else if (polledConfig->PortConfigs.empty()) {
+            LOG(Info) << "the configuration has no enabled ports, only RPC requests are served";
+        } else {
+            LOG(Info) << "polled ports: " << polledConfig->PortConfigs.size();
+        }
+    }
+
     PTemplateMap LoadTemplates(const TSerialDriverCoreFiles& files, const Json::Value& commonDeviceSchema)
     {
         auto templates =
@@ -102,6 +114,7 @@ TSerialDriverCore::TSerialDriverCore(WBMQTT::PDeviceDriver mqttDriver,
                                      PortsSchema,
                                      ProtocolConfedSchemas,
                                      ConfigLoadParams.PortFactory);
+        LOG(Info) << "the configuration is read from " << ConfigPath;
     } catch (const std::exception& e) {
         LOG(Error) << e.what();
     }
@@ -117,6 +130,7 @@ TSerialDriverCore::TSerialDriverCore(WBMQTT::PDeviceDriver mqttDriver,
             LOG(Error) << "the polling is not started: " << e.what();
         }
     }
+    LogPolledConfig(Config);
     PortTasks.Switch(serialDriver, MakeParametersCache(Config));
     TemplatesWatcher =
         std::make_unique<TFilesWatcher>(std::vector<std::string>{files.TemplatesDir, files.UserTemplatesDir},
@@ -438,9 +452,13 @@ void TSerialDriverCore::SwitchDriver(PHandlerConfig handlerConfig)
             // Under the mutex, so Stop does not miss the started driver
             PortTasks.Switch(newDriver, parametersCache);
             Config = handlerConfig;
+            LogPolledConfig(Config);
             return;
         }
         Config = nullptr;
+        if (!Stopped) {
+            LogPolledConfig(Config);
+        }
     }
     if (error) {
         std::rethrow_exception(error);

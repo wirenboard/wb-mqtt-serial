@@ -200,7 +200,7 @@ void TSerialPortDriver::Cycle(std::chrono::steady_clock::time_point now)
         SerialClient->Cycle();
     } catch (const TSerialDeviceException& e) {
         LOG(Error) << "FATAL: " << e.what() << ". Stopping event loops.";
-        exit(1);
+        exit(EXIT_FAILURE);
     }
     PublishExpiredValues(now);
 }
