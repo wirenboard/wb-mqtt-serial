@@ -90,6 +90,26 @@
                 "group": "air_quality",
                 "order": 2
             },
+            "co2_outdoor_level_ppm": {
+                "description": "co2_outdoor_level_description",
+                "address": 302,
+                "reg_type": "holding",
+                "fw": "4.41.0",
+                "allowed_values": [
+                    {
+                        "value": 0,
+                        "title": "Not set"
+                    },
+                    {
+                        "min": 400,
+                        "max": 500,
+                        "title": "Set level"
+                    }
+                ],
+                "default": 0,
+                "group": "air_quality",
+                "order": 3
+            },
             "selfheating_compensation_deg": {
                 "title": "Self-Heating Compensation (°C)",
                 "description": "selfheating_compensation_deg_description",
@@ -3372,6 +3392,8 @@
                 "Minimum Voltage Since Startup": "Min Supply Voltage Since Startup",
                 "WB-MSW-v4_template_title": "WB-MSW v.4 (wall-mounted Modbus sensor)",
                 "group_sound_level_title": "Sound Level",
+                "co2_outdoor_level_ppm": "Outdoor CO₂ Level (ppm)",
+                "co2_outdoor_level_description": "CO₂ level outside the building. The readings do not fall below it, and the sensor is calibrated by it. Do not set it in greenhouses: plants lower CO₂ below the outdoor level. Works only with the NS8 sensor",
                 "selfheating_compensation_deg_description": "Compensation value is subtracted from measured temperature",
                 "baud_rate_description": "Make sure that communication with device is established before changing this parameter. Select required baud rate, save configuration and then change port baud rate to the same value.",
                 "CO2": "CO₂",
@@ -3404,6 +3426,10 @@
                 "CO₂ Baseline Calibration": "Автокалибровка датчика CO₂",
                 "off": "отключена",
                 "automatic": "включена",
+                "co2_outdoor_level_ppm": "Уровень CO₂ на улице (ppm)",
+                "co2_outdoor_level_description": "Уровень CO₂ на улице в месте установки. Показания не опускаются ниже него, и по нему калибруется датчик. В теплице не задавайте: растения снижают CO₂ ниже уличного. Работает только с датчиком NS8",
+                "Not set": "не задан",
+                "Set level": "задать",
                 "CO₂ Measurement Range (ppm)": "Диапазон измерения концентрации CO₂ (ppm)",
                 "TH Sensor Heater Enabled": "Включить подогрев датчика TH",
                 "TH Sensor Heater Cleaning Mode Enabled": "Включить режим очистки датчика TH",
