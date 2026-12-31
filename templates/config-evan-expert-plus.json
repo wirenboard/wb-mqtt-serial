@@ -1,0 +1,228 @@
+{
+  "device_type": "EVAN Expert Plus",
+  "group": "g-climate-control",
+  "device": {
+    "name": "EVAN Expert Plus",
+    "id": "evan-expert-plus",
+    "protocol": "modbus",
+    "response_timeout_ms": 1000,
+    "frame_timeout_ms": 20,
+    "groups": [
+      {
+        "title": "Boiler State",
+        "id": "g_boiler_state",
+        "order": 1
+      },
+      { "title": "Heating", "id": "g_heating", "order": 2 },
+      { "title": "DHW", "id": "g_dhw", "order": 3 },
+      { "title": "Hardware Info", "id": "g_hw_info", "order": 4 }
+    ],
+    "channels": [
+      {
+        "name": "t_heating",
+        "reg_type": "input",
+        "address": 1,
+        "format": "s16",
+        "scale": 0.1,
+        "round_to": 0.1,
+        "units": "deg C",
+        "readonly": true,
+        "group": "g_boiler_state"
+      },
+      {
+        "name": "t_room",
+        "reg_type": "input",
+        "address": 2,
+        "format": "s16",
+        "scale": 0.1,
+        "round_to": 0.1,
+        "units": "deg C",
+        "readonly": true,
+        "enum": ["127"],
+        "enum_titles": ["t_room_enum_0"],
+        "group": "g_boiler_state"
+      },
+      {
+        "name": "t_outdoor",
+        "reg_type": "input",
+        "address": 3,
+        "format": "s16",
+        "scale": 0.1,
+        "round_to": 0.1,
+        "units": "deg C",
+        "readonly": true,
+        "enum": ["127"],
+        "enum_titles": ["t_outdoor_enum_0"],
+        "group": "g_boiler_state"
+      },
+      {
+        "name": "t_dhw",
+        "reg_type": "input",
+        "address": 6,
+        "format": "s16",
+        "scale": 0.1,
+        "round_to": 0.1,
+        "units": "deg C",
+        "readonly": true,
+        "group": "g_boiler_state"
+      },
+      {
+        "name": "error_code",
+        "reg_type": "input",
+        "address": 19,
+        "format": "u16",
+        "readonly": true,
+        "group": "g_boiler_state"
+      },
+      {
+        "name": "boiler_mode",
+        "reg_type": "holding",
+        "address": 0,
+        "format": "u16",
+        "enum": ["0", "1", "2", "3", "4", "5", "6"],
+        "enum_titles": [
+          "boiler_mode_enum_0",
+          "boiler_mode_enum_1",
+          "boiler_mode_enum_2",
+          "boiler_mode_enum_3",
+          "boiler_mode_enum_4",
+          "boiler_mode_enum_5",
+          "boiler_mode_enum_6"
+        ],
+        "group": "g_boiler_state"
+      },
+      {
+        "name": "setpoint_t_heating",
+        "reg_type": "holding",
+        "address": 1,
+        "format": "s16",
+        "scale": 0.1,
+        "round_to": 0.1,
+        "units": "deg C",
+        "min": 8,
+        "max": 85,
+        "group": "g_heating"
+      },
+      {
+        "name": "setpoint_t_room",
+        "reg_type": "holding",
+        "address": 2,
+        "format": "s16",
+        "scale": 0.1,
+        "round_to": 0.1,
+        "units": "deg C",
+        "min": 5,
+        "max": 35,
+        "group": "g_heating"
+      },
+      {
+        "name": "t_heating_max",
+        "reg_type": "holding",
+        "address": 4,
+        "format": "s16",
+        "scale": 0.1,
+        "round_to": 0.1,
+        "units": "deg C",
+        "min": 8,
+        "max": 85,
+        "group": "g_heating"
+      },
+      {
+        "name": "stages_night_max",
+        "reg_type": "holding",
+        "address": 3,
+        "format": "u16",
+        "min": 0,
+        "max": 6,
+        "group": "g_heating"
+      },
+      {
+        "name": "state_dhw_enable",
+        "reg_type": "holding",
+        "address": 5,
+        "type": "switch",
+        "group": "g_dhw"
+      },
+      {
+        "name": "setpoint_t_dhw",
+        "reg_type": "holding",
+        "address": 6,
+        "format": "s16",
+        "scale": 0.1,
+        "round_to": 0.1,
+        "units": "deg C",
+        "min": 40,
+        "max": 75,
+        "group": "g_dhw"
+      },
+      {
+        "name": "state_modbus_active",
+        "reg_type": "holding",
+        "address": 17,
+        "format": "u16",
+        "readonly": true,
+        "group": "g_hw_info"
+      }
+    ],
+    "translations": {
+      "en": {
+        "EVAN Expert Plus": "EVAN Expert Plus",
+        "g_boiler_state": "Boiler State",
+        "g_heating": "Heating",
+        "g_dhw": "DHW",
+        "g_hw_info": "Hardware Info",
+        "t_heating": "Coolant Temperature",
+        "t_room": "Room Temperature",
+        "t_outdoor": "Outdoor Temperature",
+        "t_dhw": "DHW Temperature",
+        "error_code": "Error Code",
+        "boiler_mode": "Boiler Mode",
+        "setpoint_t_heating": "Coolant Setpoint",
+        "setpoint_t_room": "Room Setpoint",
+        "t_heating_max": "Max Coolant Temperature",
+        "stages_night_max": "Max Power Stages at Night",
+        "state_dhw_enable": "DHW Enable",
+        "setpoint_t_dhw": "DHW Setpoint",
+        "state_modbus_active": "Modbus Activated",
+        "boiler_mode_enum_0": "Room",
+        "boiler_mode_enum_1": "Room Schedule",
+        "boiler_mode_enum_2": "Heating",
+        "boiler_mode_enum_3": "Heating Schedule",
+        "boiler_mode_enum_4": "Outdoor",
+        "boiler_mode_enum_5": "Antifreeze",
+        "boiler_mode_enum_6": "Summer",
+        "t_room_enum_0": "No sensor",
+        "t_outdoor_enum_0": "No sensor"
+      },
+      "ru": {
+        "EVAN Expert Plus": "EVAN Expert Plus",
+        "g_boiler_state": "Состояние котла",
+        "g_heating": "Отопление",
+        "g_dhw": "ГВС",
+        "g_hw_info": "Информация об устройстве",
+        "t_heating": "Температура теплоносителя",
+        "t_room": "Температура помещения",
+        "t_outdoor": "Температура улицы",
+        "t_dhw": "Температура ГВС",
+        "error_code": "Код ошибки",
+        "boiler_mode": "Режим",
+        "setpoint_t_heating": "Уставка теплоносителя",
+        "setpoint_t_room": "Уставка помещения",
+        "t_heating_max": "Макс. температура теплоносителя",
+        "stages_night_max": "Макс. ступеней мощности ночью",
+        "state_dhw_enable": "ГВС включено",
+        "setpoint_t_dhw": "Уставка ГВС",
+        "state_modbus_active": "Активация Modbus",
+        "boiler_mode_enum_0": "Комнатный",
+        "boiler_mode_enum_1": "Расписание комнатный",
+        "boiler_mode_enum_2": "Отопление",
+        "boiler_mode_enum_3": "Расписание отопление",
+        "boiler_mode_enum_4": "Уличный",
+        "boiler_mode_enum_5": "Антизамерзание",
+        "boiler_mode_enum_6": "Лето",
+        "t_room_enum_0": "Нет датчика",
+        "t_outdoor_enum_0": "Нет датчика"
+      }
+    }
+  }
+}
